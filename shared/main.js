@@ -737,7 +737,10 @@
           // A named rule's answer that no option matches (BlackRidge: the minors rule's "N/A" on a Yes / No list): that
           // rule is skipped and the rules asked again, so the next one can try; up to 3 times.
           let tt = t;
-          for (let n = 0; !ok && f.ruleName && ["radio", "dropdown", "checkgroup"].includes(f.type) && n < 3; n++) {
+          // The option exists but the click didn't register (shared/controls.js setChoice): another rule's answer would
+          // mean something else, so it isn't asked; the field is left for you.
+          if (!ok && f.clickFailed) dbg(`click didn't register on "${f.clickFailed}"; left for you, the next rule isn't tried: ${f.label.slice(0, 80)}`);
+          for (let n = 0; !ok && !f.clickFailed && f.ruleName && ["radio", "dropdown", "checkgroup"].includes(f.type) && n < 3; n++) {
             const was = f.ruleName;
             (f.skipRules ||= new Set()).add(was);
             const next = profileTarget(f);
@@ -769,7 +772,9 @@
           }
           continue;
         }
-        const isQuestion = f.required || f.label.length > 25 || ["radio", "dropdown", "textarea", "checkgroup"].includes(f.type);
+        // A fixed education label is a question however short ("CGPA", an optional text box, was skipped here without a
+        // word: it never reached the education fallback below).
+        const isQuestion = f.required || f.label.length > 25 || ["radio", "dropdown", "textarea", "checkgroup"].includes(f.type) || !!globalThis.AAF_LEARN_RULES?.eduFixedLabel(f.label);
         if (!isQuestion || !f.label) continue;
         const hit = AAF.findLearnedFor(f, learned);
         if (hit && (await setField(f, hit.a))) {
@@ -797,7 +802,8 @@
               continue;
             }
           }
-          dbg(`education step: no block found for ${f.label.slice(0, 80)}; ${v === undefined ? "nothing in your education for it" : "it couldn't be filled"}, left for you (never the classifier or Claude)`);
+          const nothing = /\bc?gpa\b|\bgrade point\b/.test(f.nl) ? "no GPA in your profile" : "nothing in your education for it";
+          dbg(`education step: no block found for ${f.label.slice(0, 80)}; ${v === undefined ? nothing : "it couldn't be filled"}, left for you (never the classifier or Claude)`);
           mark(f, "needs");
           stats.needs++;
           continue;
@@ -1095,7 +1101,8 @@
             f.done = true;
             continue;
           }
-          if (await setField(f, r.answer)) {
+          // Typed exactly as Claude wrote it in a text box ("|" included), never cut at a "|".
+          if (await setField(f, ["text", "textarea"].includes(f.type) ? AAF.literal(r.answer) : r.answer)) {
             f.done = true;
             mark(f, "ai");
             stats.ai++;
@@ -1206,7 +1213,7 @@
             dbg(`Claude drafts: ${f.label.slice(0, 70)} -> "${text.slice(0, 120)}${text.length > 120 ? "..." : ""}"${r.project ? ` (project: "${r.project}")` : ""}`);
             if (r.project) draftUsed.add(r.project, f.label);
             if (dashFree !== r.answer) dbg(`Claude drafts: removed dashes from the draft for ${f.label.slice(0, 60)}`);
-            if (await setField(f, text)) {
+            if (await setField(f, AAF.literal(text))) {
               f.done = true;
               stats.drafts++;
               AAF.noteOurs(f, { draft: true });

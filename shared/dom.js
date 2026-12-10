@@ -13,6 +13,14 @@
   const NAV_IDS = /pagefooter|bottom-navigation|bottomnavigation|navigation(next|back)|(back|next|submit|continue|apply|cancel|exit|signout|logout|review)-?button/i;
   function navBlockReason(el) {
     if (!el?.closest) return null;
+    // Workable: the submit button, each section's "Clear" (it empties the section) and the "Import resume from" box (it
+    // parses a resume over the form), menu items included: checked before the open-popup exemption.
+    // Also a saved entry's Delete / Edit and an editor's Cancel; Add and Update only inside the Education / Experience
+    // sections (shared/form.js never clicks them elsewhere either).
+    const ui = el.closest('[data-ui="apply-button"], [data-ui^="clear-section"], [data-ui="autofill-button"], [data-ui="remove-section"], [data-ui="edit-section"], [data-ui="cancel-section"]');
+    if (ui) return `data-ui "${ui.getAttribute("data-ui")}"`;
+    const sect = el.closest('[data-ui="add-section"], [data-ui="save-section"]');
+    if (sect && !sect.closest('[data-ui="education"], [data-ui="experience"]')) return `data-ui "${sect.getAttribute("data-ui")}" outside Education / Experience`;
     if (el.closest('[role="listbox"], [data-automation-id="activeListContainer"]')) return null;
     const link = el.closest("a[href]");
     if (link && !/^(#|javascript:)/i.test(link.getAttribute("href") || "")) return `link to ${link.getAttribute("href")}`;

@@ -393,13 +393,15 @@ greenhouse-replyna-none :: If you are subject to a non-disclosure agreement, non
 greenhouse-replyna-none :: Are you subject to any non-disclosure or confidentiality agr => "N/A" mark=review
 greenhouse-replyna-none :: Are you 18 years of age or older? => "Yes" mark=review
 greenhouse-pro-years :: How many years of professional experience (non-internship an => "< 1" mark=review
-greenhouse-pro-years :: How many years of professional experience do you have? => "" mark=needs
+greenhouse-pro-years :: How many years of professional experience do you have? => "1-3" mark=review
+greenhouse-pro-years :: Total years of work experience => "2-3 years" mark=review
 greenhouse-pro-years :: How many years of experience do you have with Python? => "" mark=needs
 greenhouse-pro-years :: Please provide the name of the company where you are current => "Contoso" mark=review
 greenhouse-pro-years :: What is your current or most recent role title? => "Growth Engineering Intern" mark=review
 greenhouse-pro-years :: !LOG => questions sent, model
 greenhouse-pro-years-ft :: How many years of professional experience (non-internship an => "1-3" mark=review
-greenhouse-pro-years-ft :: How many years of professional experience do you have? => "" mark=needs
+greenhouse-pro-years-ft :: How many years of professional experience do you have? => "4-7" mark=review
+greenhouse-pro-years-ft :: Total years of work experience => "3-5 years" mark=review
 ashby-office-ack :: I acknowledge that Perceptix has an in-office culture, and t => "Yes, I am able and willing
 ashby-office-ack :: I certify that the information in this application is true a => "" mark=needs
 ashby-office-ack :: Why Perceptix? => "My experience as an AI engineer intern
@@ -723,3 +725,172 @@ yc-apply :: apply note => mark=needs
 yc-waas :: !LOG => no apply dialog open
 yc-apply-dismiss :: dialog note => "Hi Sam,\n\nI built a data pipeline
 yc-apply-dismiss :: dialog note => mark=needs
+# Workable (apply.workable.com; fictional Fernhollow, fake data). "Will you require work authorization of any kind?" is the
+# sponsorship question (it got the work-authorization Yes); the role=radio wrapper is clicked and aria-checked verified; the
+# address is city / region / country picked from the suggestions (never another Springfield); the phone country follows the
+# profile; summary / cover letter / headline stay blank; unknown QA_ widgets stay yellow; nothing is ever submitted / cleared.
+workable-apply :: Will you require work authorization of any kind? => "NO"
+workable-apply :: Will you require work authorization of any kind? => mark=review
+workable-apply :: Are you able to work onsite in New York? => "YES"
+workable-apply :: Are you 18 years of age or older? => mark=needs
+workable-apply :: First name => "Test"
+workable-apply :: Last name => "Applicant"
+workable-apply :: Email => "test@example.com"
+workable-apply :: Headline => ""
+workable-apply :: Phone => "646-555-0100"
+workable-apply :: Address => "Springfield, New York, United States of America" mark=review
+workable-apply :: city => "" mark=-
+workable-apply :: Summary => ""
+workable-apply :: Cover letter => ""
+workable-apply :: Resume => "resume-test.pdf"
+workable-apply :: Public LinkedIn profile URL => "https://www.linkedin.com/in/test-applicant/"
+workable-apply :: Which team are you most interested in? => mark=needs
+workable-apply :: Which languages do you write daily? => mark=needs
+workable-apply :: Earliest start date => mark=needs
+workable-apply :: !LOG => [radio] Will you require work authorization of any kind? <- YES
+workable-apply :: !LOG => Claude drafts
+workable-apply :: !LOG => ok   [dropdown]
+workable-spa :: Phone => "2079460123"
+workable-spa :: Address => mark=review
+workable-spa :: Will you require work authorization of any kind? => "NO"
+workable-noaddress :: Address => "Springfield, New York, United States of America"
+workable-noaddress :: Address => mark=review
+workable-noaddress :: Phone => "6465550100"
+workable-apply :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+workable-apply :: check: first radio click => "wrapper"
+workable-spa :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+workable-spa :: check: spa => "overview no form, button none; application form, button floating"
+workable-noaddress :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+# Work authorization vs sponsorship, both sides of the "require / need work authorization" rule (Fernhollow follow-up):
+# authorized / have authorization = the work-authorization Yes; require / need authorization, a visa or sponsorship = No.
+workable-apply :: Are you legally authorized to work in the US? => "YES"
+workable-apply :: Are you authorized to work without restriction? => "YES"
+workable-apply :: Do you have valid work authorization for the United States? => "YES"
+workable-apply :: Will you require work authorization, a visa, or sponsorship? => "NO"
+workable-apply :: Will you need work authorization, a visa, or sponsorship? => "NO"
+workable-apply :: Do you need a work visa to work in the US? => "NO"
+# A click that doesn't register is said as such (the option exists), never "no option matches".
+workable-apply :: !LOG => rule "18 or older" answered Yes, but no option matches
+workable-apply :: !LOG => not retried (no option matched on the first try
+# Job location from the page only (no request): by structure, by data-ui, and the reason when it gives up.
+workable-apply :: !LOG => job location: not found
+workable-spa :: !LOG => job location: not found
+workable-noaddress :: !LOG => job location: "
+# Workday's dropdown pick that didn't register (Yes is in the list) is said as such, never "no option matches".
+workday-questions :: !LOG => rule "18 or older" answered Yes, but no option matches
+# Workable Education / Experience: Add, fill inside that editor, Update, a saved entry must appear; one editor at a time.
+workable-sections :: group education 1 => "Lakeview University | Computer Engineering | Bachelor of Science | August 2023" mark=review
+workable-sections :: group education 2 => "Northfield Community College | Mathematics | Associate of Science | September 2021 - June 2023"
+workable-sections :: group experience 1 => "Engineering Intern | Northwind | June 2026 - Present"
+workable-sections :: group experience 2 => "Teaching Assistant | Contoso | Education | January 2025 - May 2025"
+workable-sections :: check: sections => "added education 2, experience 2; updates education 2, experience 2"
+workable-sections :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+# The Address box is plain text (no suggestion list on the live page): your text kept or typed, blue, no 3 s wait, no retype.
+workable-sections :: Address => "Springfield, New York, United States of America" mark=review
+workable-sections :: !LOG => filling it again
+workable-noaddress :: !LOG => no suggestion list appeared
+workable-apply :: !LOG => no suggestion list appeared
+# Rerun: saved entries (and a hand-added one) are kept, nothing duplicated; the address with its suggestion is kept.
+workable-sections-rerun :: check: sections => "added education 1, experience 1; updates education 1, experience 1"
+workable-sections-rerun :: group education 2 => "Hand Added College | September 2020"
+workable-sections-rerun :: group education 3 => "Northfield Community College | Mathematics
+workable-sections-rerun :: group experience 2 => "Teaching Assistant | Contoso |
+workable-sections-rerun :: Address => "Springfield, New York, United States of America" mark=review
+workable-sections-rerun :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+# Update that doesn't save: the editor stays open, yellow; the second school isn't tried; Experience still filled.
+workable-sections-fail :: editor education => mark=needs
+workable-sections-fail :: check: sections => "added education 1, experience 2; updates education 1, experience 2"
+workable-sections-fail :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+# Same ids in both editors: the user's open Education editor stays untouched, the dates land in Experience's own.
+workable-sections-dupids :: editor education => "school=, field_of_study=, degree=, start_date=, end_date=" mark=-
+workable-sections-dupids :: group experience 1 => "Engineering Intern | Northwind | June 2026 - Present"
+workable-sections-dupids :: group experience 2 => January 2025 - May 2025"
+workable-sections-dupids :: check: sections => "added education 0, experience 2; updates education 0, experience 2"
+# Workable role summaries: the Experience editor's own "summary" (the same name as the main form's Summary, which stays
+# blank) gets the role's saved description as is; cut at a line break when the box has a maxlength; blank without one.
+workable-sections :: saved summary Engineering Intern => "Built data pipelines for the analytics team.\nWrote tests for the ingestion service."
+workable-sections :: saved summary Teaching Assistant => = ""
+workable-sections :: Summary => = "" mark=-
+workable-sections-long :: saved summary Engineering Intern => = "Built data pipelines for the analytics team."
+workable-sections-long :: Summary => = "" mark=-
+# Future end dates (Workable rejects them): left blank, logged, never FAILED or yellow.
+workable-sections-long :: group experience 2 => "Research Intern | Fabrikam | September 2025" mark=review
+workable-sections-long :: check: sections => "added education 1, experience 2; updates education 1, experience 2"
+workable-sections-long :: !LOG => end_date FAILED
+workable-sections :: !LOG => end_date FAILED
+workable-sections-long :: check: never clicked => "clear 0, apply 0, importBtn 0, remove 0, edit 0, cancel 0, submitEvents 0"
+# Role summaries are set in one go (native setter + input / change, blur, read back); typing them was 26 s -> 98 s live.
+workable-sections :: !LOG => didn't stick when set in one go
+workable-sections :: !LOG => typed character by character
+workable-sections-dupids :: !LOG => typed character by character
+# Fernhollow's second job (Workable). Work authorization WITHOUT sponsorship = the work-authorization Yes (a textarea got
+# the sponsorship No); requiring sponsorship = No.
+workable-questions :: Are you authorized to work in the U.S. without current or fu => = "Yes" mark=review
+workable-questions :: Are you legally eligible to work in the US without sponsorsh => = "YES" mark=review
+workable-questions :: Can you work in the US without requiring sponsorship now or  => = "YES" mark=review
+workable-questions :: Will you now or in the future require sponsorship? => = "NO" mark=review
+workable-questions :: Do you require sponsorship to work in the US? => = "NO" mark=review
+# When you joined your current employer: its start date in the label's format, never the company's name.
+workable-questions :: When did you join your current employer? (Year/Month) => = "2026/11" mark=review
+workable-questions :: When did you start at your current company? (MM/YYYY) => = "11/2026" mark=review
+workable-questions :: When did you join your current employer? = => "November 2026" mark=review
+workable-questions :: What is the name of your current employer? => = "Northwind" mark=review
+workable-questions :: !LOG => profile fact: When did you
+# Completion / graduation year from the expected graduation (else the education's end date), blue.
+workable-questions :: UG/PG Completion Year => = "2027" mark=review
+workable-questions :: Graduation Year => = "2027" mark=review
+workable-questions :: Year of graduation => = "2027" mark=review
+workable-questions :: Expected graduation date => = "05/2027"
+# CGPA / Cumulative GPA: the GPA as saved, blue; none saved = yellow, logged.
+workable-questions :: CGPA => = "3.8" mark=review
+workable-questions :: Cumulative GPA => = "3.8" mark=review
+workable-questions-nogpa :: CGPA => = "" mark=needs
+workable-questions-nogpa :: Cumulative GPA => = "" mark=needs
+# Left for you on purpose: how soon you can join, years in a domain; nothing goes to Claude.
+workable-questions :: How soon can you join? => = "" mark=needs
+workable-questions :: Years of experience in data engineering => = "" mark=needs
+workable-questions :: !LOG => questions sent, model
+# Total work experience (every entry: internships, fellowships, part-time, TA; overlaps merged, a current job to this month,
+# months inclusive). The Workable profile at the fixed today (12/2026): 06/2025-08/2025, 09/2025-05/2026 (a TA role inside),
+# 11/2026-12/2026 = 14 months. Leaving internships out = full-time years (Agentix's rule, kept); domain / relevant /
+# post-graduation = yours.
+workable-questions :: Total Work Experience: Years / Months => = "1 year 2 months" mark=review
+workable-questions :: Total Work Experience: Years = => = "1" mark=review
+workable-questions :: Total Work Experience: Months => = "2" mark=review
+workable-questions :: Please mention the number of years of work experience => = "1" mark=review
+workable-questions :: How many years of professional experience do you have? => = "1" mark=review
+workable-questions :: Years of non-internship experience => = "0" mark=review
+workable-questions :: Years of experience with Python => = "" mark=needs
+workable-questions :: How many years of experience do you have in the electronic t => = "" mark=needs
+workable-questions :: Years of post-graduation work experience => = "" mark=needs
+workable-questions :: Years of relevant experience => = "" mark=needs
+# Past-tense graduation questions: the year (or the full date the label asks for), blue.
+workable-questions :: Which year did you graduate? => = "2027" mark=review
+workable-questions :: When did you graduate? (MM/YYYY) => = "05/2027" mark=review
+workable-questions :: !LOG => classified education status
+# Number boxes that show a thousands separator after blur (Workable: 2027 -> "2,027"): the same number, so filled and blue
+# (no refill, no "reset after fill"); a prefilled "2,027" matching your profile is kept; "2,026" is replaced.
+workable-numbers :: Which year did you graduate? => = "2,027" mark=review
+workable-numbers :: Graduation Year => = "2,027" mark=review
+workable-numbers :: Year of graduation => = "2,027" mark=review
+workable-numbers :: When did you graduate? (MM/YYYY) => = "05/2027" mark=review
+workable-numbers :: !LOG => reset after fill
+workable-numbers :: !LOG => instead of "2027"
+workable-numbers :: !LOG => replacing the prefilled "2,027"
+# The Autofill button floats at the shared bottom-right spot on Workable too (no inline placement).
+workable-spa :: check: button vs submit => "floating;
+workable-apply :: check: button vs submit => "floating;
+workable-apply :: !LOG => Autofill button placed
+# Text with a pipe is typed whole: a Claude answer and a draft were cut at the first "|" (form.js / workday.js typed only the
+# first "|"-alternative of any string); now Claude answers, drafts and the employer list are literals (AAF.literal).
+workable-pipes :: Tell us about the teams you have worked with => = "Northwind | Contoso | Lakeview University | Fabrikam: small teams of four to six engineers." mark=review
+workable-pipes :: Which tools do you use daily? => = "Python | SQL | Git" mark=ai
+# Employer lists from your experience entries, most recent first, each once; the label's separator.
+workable-pipes :: Please name your employers till date in a pipe separated for => = "Northwind | Contoso | Lakeview University | Fabrikam" mark=review
+workable-pipes :: List your previous employers => = "Northwind, Contoso, Lakeview University, Fabrikam" mark=review
+workable-pipes :: Companies you have worked for => = "Northwind, Contoso, Lakeview University, Fabrikam" mark=review
+workable-pipes :: What is the name of your current employer? => = "Northwind" mark=review
+workable-pipes :: !LOG => Claude: Please name
+# Two job locations, one per element: read as two, and the office question matches either.
+workable-pipes :: Are you able to work in the office 3 days a week? => = "YES" mark=review
+workable-pipes :: !LOG => United States New York

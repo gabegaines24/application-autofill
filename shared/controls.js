@@ -113,12 +113,13 @@
     null;
   const labelOf = (inp) => (inp.id && document.querySelector(`label[for="${CSS.escape(inp.id)}"]`)) || inp.closest("label");
   function clickTargets(inp) {
-    const list = [
-      ["label", labelOf(inp)],
-      ["styled control", styledOf(inp)],
-      ["input", inp],
-      ["parent", inp.parentElement],
-    ];
+    const lab = labelOf(inp);
+    const styled = styledOf(inp);
+    // A styled role=radio|checkbox wrapper around the label (Workable: div[role=radio] > label > input[aria-hidden]) is
+    // the control a user clicks: first, then the label and the input.
+    const list = styled && lab && styled.contains(lab)
+      ? [["styled control", styled], ["label", lab], ["input", inp], ["parent", inp.parentElement]]
+      : [["label", lab], ["styled control", styled], ["input", inp], ["parent", inp.parentElement]];
     const seen = new Set();
     return list.filter(([, el]) => el && !seen.has(el) && seen.add(el) && (el === inp || visible(el)));
   }
@@ -170,6 +171,9 @@
     }
     const ok = !!(await setChecked(pick.el, true, `${kind} "${pick.text}" in ${f.label.slice(0, 60)}`));
     if (ok) f.picked = pick.text;
+    // The option is there but the click didn't take: main.js says so (not "no option matches") and doesn't hand the
+    // question to the next rule.
+    else f.clickFailed = pick.text;
     return ok;
   }
 

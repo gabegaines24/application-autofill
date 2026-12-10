@@ -17,7 +17,8 @@
   // Readable values for log lines: the console collapses arrays/objects to "Array(3)" / "Object".
   // Ordered steps ({ steps: [[alts], ...] }) print as "steps: A > B | C".
   const show = (v) =>
-    Array.isArray(v) ? "[" + v.map(show).join(", ") + "]"
+    v && typeof v === "object" && v.literal ? String(v.text)
+    : Array.isArray(v) ? "[" + v.map(show).join(", ") + "]"
     : v && typeof v === "object"
       ? Array.isArray(v.steps) ? (v.search ? `search "${v.search}", ` : "") + "steps: " + v.steps.map((s) => s.join(" | ")).join(" > ")
         : typeof v.choose === "function" ? `best option (${v.what || "ranked"})`
@@ -153,6 +154,10 @@
       .trim();
   const visible = (el) => !!el && el.getClientRects().length > 0;
   const SKIP = Symbol("skip");
+  // A text value typed exactly as given, "|" included (a Claude answer, a draft, an employer list "A | B"). A plain string
+  // with "|" in a text box is an ordered fallback list from Options ("LinkedIn | Social Media | Job Board": the first is
+  // typed); a literal never is (a drafted "Northwind | Contoso | ..." lost all but its first name).
+  const literal = (s) => ({ literal: true, text: String(s ?? "") });
 
   async function waitFor(fn, timeout = 3000, step = 100) {
     const end = now() + timeout;
@@ -254,6 +259,7 @@
     f.picked = undefined;
     f.keptOnly = false;
     f.held = false;
+    f.clickFailed = "";
     try {
       // A preference question ({ prefMap: { areas, what } }, shared/prefmap.js): this form's options mapped to the
       // areas you checked in Options, then selected like any other value (check all / the first in your order).
@@ -309,7 +315,8 @@
         } else if (!literal) dbg(`meaning "${v.toLowerCase()}": options ${show(texts)} -> ${hit ? `"${hit.text}" (${hit.why})` : "none expresses it, left for you"}: ${(f.label || "").slice(0, 60)}`);
         if (hit) ok = await AAF.adapter.setField(f, hit.text);
         // The same options would be mapped the same way (and Claude asked again): the retry pass skips it.
-        else if (texts.length) AAF.run.noMatch?.add(`${f.type}|${f.nl}`);
+        // Not when the literal option is there (a click that didn't register, a re-render): the retry pass tries it once more.
+        else if (texts.length && !literal) AAF.run.noMatch?.add(`${f.type}|${f.nl}`);
       }
       // Counted here, where the "ok" line is logged. A prefilled value the adapter kept (it matched the
       // profile) is "kept", not "filled".
@@ -375,5 +382,5 @@
     });
     return Promise.race([promise, stop]).finally(() => clearInterval(iv));
   }
-  Object.assign(AAF, { cancel, Cancelled, untilCancel, now, delay, focusStep, focused, fillClock, alive, buildLine, DEBUG, dbg, show, sleep, norm, visible, SKIP, waitFor, checkboxOn, parseDate, splitAlts, setField, timed });
+  Object.assign(AAF, { cancel, Cancelled, untilCancel, now, delay, focusStep, focused, fillClock, alive, buildLine, DEBUG, dbg, show, sleep, norm, visible, SKIP, literal, waitFor, checkboxOn, parseDate, splitAlts, setField, timed });
 })();

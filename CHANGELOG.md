@@ -2,6 +2,29 @@
 
 Company names in this file are fictional stand-ins for the job postings that taught each fix.
 
+## Unreleased
+
+### New
+
+- Workable (apply.workable.com): application forms are filled, built from a captured form and not yet run on a live posting. The resume is attached first; name, email, phone, address, links and Yes / No questions follow, with the same rules as the other portals. The "Autofill page" button floats at the bottom right as on the other sites, and appears when you switch to the Application tab (no reload needed). Never clicked: Submit application, each section's Clear, and "Import resume from". Not filled, by design: the photo, the profile summary and the cover letter box. A headline is filled only from one in your profile. Question types not seen yet (dropdowns, checkboxes, dates) are outlined yellow and logged for a later update. New permission: access to apply.workable.com.
+- Workable Education and Experience: each school and job in your profile is added in order (Add, fill, Update), one at a time; a current job gets "I currently work here" and no end date. Each job's Summary gets that job's saved description as is (cut at a line break if the box has a length limit). An end date after this month is left blank, because Workable won't accept one (logged, not an error). Entries already saved on the form are kept, so filling twice never duplicates; an entry you added by hand is left alone. If Update doesn't save, the editor stays open, outlined yellow, and the log says what it complained about. Edit, Delete and Cancel are never clicked.
+- Phone with a country picker (Workable): the country is set from your phone country (else your country) and the national number is typed; if the country can't be set, the phone is left for you.
+- Address boxes that ask for "your city, region, and country" get "City, State, Country" from your profile, never the street. On Workable the box is plain text: it's typed (or kept when it already shows your text) and outlined blue, with no wait for suggestions.
+
+### Fixed
+
+- A drafted or Claude answer containing "|" was cut at the first "|" ("Northwind | Contoso | ..." became "Northwind"). Answers are now typed exactly as written.
+- Questions asking you to list your employers ("Please name your employers till date ... [ Company1 | Company2 ]", "List your previous employers") are answered from your work history, most recent first, each company once, with the separator the question shows.
+- A Workable job with two locations was read as one run-on location; each location is now read separately, and office questions match either.
+- A number box that shows the number with a thousands separator after you leave it ("2027" becomes "2,027") was taken for a wrong value, filled again and left yellow. The same number with grouping separators now counts as filled, and a prefilled "2,027" that matches your profile is kept.
+- "Are you authorized to work in the U.S. without current or future visa sponsorship?" (Fernhollow) was answered No. Being able to work without sponsorship, however it's worded, is the work-authorization question (Yes for a U.S. citizen); only needing sponsorship is the sponsorship question.
+- "When did you join your current employer? (Year/Month)" got the company's name; it now gets your current job's start date in the format the question asks for ("2026/11", "11/2026", or "November 2026" with no hint).
+- Total work experience is now answered ("Please mention the number of years of work experience", "Total Work Experience: Years / Months", a list of ranges): every job in your profile counts, internships, fellowships, part-time and TA roles included, with overlapping jobs counted once and a current job up to this month. Questions about a particular domain, skill or tool, relevant experience, or experience after graduating are still left for you; questions that leave internships out still get your full-time years.
+- "Which year did you graduate?" was left for you; past-tense graduation questions now get your graduation year (or the date in the format the question asks for).
+- "UG/PG Completion Year" and "CGPA" were left for you: a completion year now gets your graduation year (your education's end date when you've graduated), and CGPA / Cumulative GPA get your saved GPA (left for you, and logged, when there is none).
+- "Will you require work authorization of any kind?" (Fernhollow) was answered with the work-authorization Yes, which says you need it. Requiring or needing work authorization (or a work permit / work visa) is now the sponsorship question, answered from your sponsorship setting (on every portal).
+- Yes / No options drawn as styled radios whose real radio is hidden from screen readers were skipped; they are filled now, by clicking the styled option and checking that it reads as selected. A click that doesn't register is logged and the question left yellow.
+
 ## 1.1.2 (2026-11-19)
 
 Fixes for YC Work at a Startup's new Apply dialog.

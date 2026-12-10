@@ -51,7 +51,7 @@
     [/\b(schools?|universit(y|ies)|colleges?|institutions?)\b/, "School"],
     [/\bdegrees?( type| level)?\b/, "Degree"],
     [/\b(majors?|fields? of study|area of study|disciplines?|concentration)\b/, "Field of study"],
-    [/\bgpa\b|\bgrade point\b/, "GPA"],
+    [/\bc?gpa\b|\bgrade point\b/, "GPA"],
     [/\bstart( date| year| month)?\b|\bfrom\b/, "Start date"],
     [/\b(end|graduation|completion)( date| year| month)?\b|\bto\b/, "End date"],
   ];
@@ -83,7 +83,7 @@
 
   // A custom question whose WHOLE label asks for a school / degree / major / GPA (Ashby, Lever): these
   // go to the education step (school keyword + aliases, degree fallback steps) instead of the main pass.
-  AAF.EDU_LABEL = /^((current |most recent )?(school|university|college|institution)( name)?|name of (your )?(school|university|college)|(what )?(school|university|college) (do|did) you (attend|go to)|(which|what) (school|university|college) (are you (currently )?attending|do you (currently )?attend|did you (last )?attend)|degree( type)?|(highest |current )?degree( level)?|major|(intended )?major|field of study|area of study|discipline|gpa|(cumulative |overall )?gpa)$/;
+  AAF.EDU_LABEL = /^((current |most recent )?(school|university|college|institution)( name)?|name of (your )?(school|university|college)|(what )?(school|university|college) (do|did) you (attend|go to)|(which|what) (school|university|college) (are you (currently )?attending|do you (currently )?attend|did you (last )?attend)|degree( type)?|(highest |current )?degree( level)?|major|(intended )?major|field of study|area of study|discipline|c?gpa|(cumulative |overall )?c?gpa)$/;
 
   // Why an option matched a step, for the log: the same text, an abbreviation (BS for Bachelor of Science), the same
   // words with abbreviations expanded ("Computer Eng." = "Computer Engineering"), or a whole phrase inside it.
@@ -150,7 +150,7 @@
     // bare date part ("Month", "Year", "MM", "YYYY", or no label at all: the block's Month / Year dropdowns).
     // Melodex: "Start year" right after School was cut off; grade / class rank are part of the block (left yellow
     // unless the profile has them).
-    const EDU_WORDS = /\b(school|university|college|institution|degree|major|minor|field of study|area of study|discipline|concentration|gpa|grade point|grades?|class rank|honou?rs|classification|graduat\w*|start (date|year|month)|end (date|year|month)|completion (date|year)|still (a )?student|still studying|currently (attending|enrolled|studying)|study here)\b/;
+    const EDU_WORDS = /\b(school|university|college|institution|degree|major|minor|field of study|area of study|discipline|concentration|c?gpa|grade point|grades?|class rank|honou?rs|classification|graduat\w*|start (date|year|month)|end (date|year|month)|completion (date|year)|still (a )?student|still studying|currently (attending|enrolled|studying)|study here)\b/;
     const DATE_PART = /^(month|year|day|mm|yyyy|dd|select month|select year)\b/;
     // "Add a second degree?", "Add another company?": yes / no questions about the blocks, not block fields (a rule
     // answers them).
@@ -261,7 +261,10 @@
         const t = (el.type || "").toLowerCase();
         if (["hidden", "submit", "button", "image", "reset"].includes(t)) return false;
         if (cfg.ignoreSel && el.matches(cfg.ignoreSel)) return false; // a widget's own parts (iCIMS dropdown search box)
-        if (el.getAttribute("aria-hidden") === "true" && !isCombo(el)) return false; // react-select's required-input shim
+        // react-select's required-input shim. Not a radio / checkbox hidden from screen readers inside a visible
+        // role=radio|checkbox wrapper (Workable: div[role=radio] > label > input[aria-hidden]): the wrapper is the control.
+        const styledChoice = (t === "radio" || t === "checkbox") && visible(el.closest('[role="radio"], [role="checkbox"]'));
+        if (el.getAttribute("aria-hidden") === "true" && !isCombo(el) && !styledChoice) return false;
         if (t === "file") return true;
         if (t === "radio" || t === "checkbox") {
           const lab = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
@@ -1847,6 +1850,9 @@
       return retryIfDetached(f, () => setFieldOnce(f, v));
     }
     async function setFieldOnce(f, v) {
+      // A literal (AAF.literal: a Claude answer, a draft, an employer list): typed whole in a text box, "|" included;
+      // anywhere else, its text.
+      if (v && typeof v === "object" && v.literal && !["text", "textarea"].includes(f.type)) v = v.text;
       if (f.type === "date") return setDate(f, v);
       // Several options at once (languages checkbox group): every matching option is checked.
       if (v && typeof v === "object" && Array.isArray(v.checkAll)) return f.type === "checkgroup" ? AAF.checkAllMatching(f, v.checkAll, v.what, v.match) : false;
@@ -1925,7 +1931,7 @@
       switch (f.type) {
         case "text":
         case "textarea": {
-          const s = String(Array.isArray(v) ? v[0] : v).split("|")[0];
+          const s = v && typeof v === "object" && v.literal ? v.text : String(Array.isArray(v) ? v[0] : v).split("|")[0];
           f.picked = s;
           if (f.ctrl.value === s) return true;
           // A value the portal prefilled from the resume that already matches the profile stays.
@@ -1940,6 +1946,16 @@
             dbg(`${f.label.slice(0, 60)}: replacing the prefilled "${cur.slice(0, 80)}" with your profile value`);
           }
           if (f.kind === "autocomplete") return setAutocomplete(f, s);
+          // A phone box with its own country picker (Workable's intl-tel-input): the adapter sets the country and returns
+          // the national number to type (null = it couldn't, left for you).
+          if (cfg.phone?.match(f)) {
+            const nat = await cfg.phone.prepare(f, s);
+            if (nat == null) return false;
+            if (isPhoneField(f, nat)) return setPhone(f, nat);
+            await typeInto(f.ctrl, nat);
+            f.picked = nat;
+            return true;
+          }
           if (isPhoneField(f, s)) return setPhone(f, s);
           await typeInto(f.ctrl, s);
           return true;
@@ -2354,7 +2370,7 @@
       // By id/name first (#resume vs #cover_letter), then by the nearest text that says Resume/CV.
       const purpose = (inp) => {
         // data-testid too (Rippling: "input-resume", "input-cover_letter"), and "Résumé" read without accents.
-        const idn = `${inp.id} ${inp.name} ${inp.getAttribute("data-testid") || ""}`;
+        const idn = `${inp.id} ${inp.name} ${inp.getAttribute("data-testid") || ""} ${inp.getAttribute("data-ui") || ""}`;
         if (/cover/i.test(idn)) return "other";
         if (/resume|(^|[_\W])cv([_\W]|$)/i.test(idn)) return "resume";
         let el = inp.parentElement;

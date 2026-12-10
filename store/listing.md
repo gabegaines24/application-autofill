@@ -21,7 +21,7 @@ fake-data pages in `src/` by `tools/screenshots.ps1`. The package is `dist/appli
 >
 > Getting started: the first time you open Options, a short guide walks you through your profile one step at a time. Upload your resume (and, if you like, LinkedIn's "Save to PDF"): the text is read right in your browser, and the extension suggests your contact details, links and skills from it. With your own API key, Claude also suggests your work history, education and languages. Every suggestion is outlined until you accept it, anything not found in your own text is left out, and nothing you already entered is changed. Work authorization, pay, start dates and self-identification are never filled this way.
 >
-> It supports the most common applicant tracking systems: Workday, Greenhouse, Ashby, Lever, Gem, iCIMS and Rippling, including forms embedded on a company's own careers site.
+> It supports the most common applicant tracking systems: Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling and Workable, including forms embedded on a company's own careers site.
 >
 > How it decides
 >
@@ -55,7 +55,7 @@ fake-data pages in `src/` by `tools/screenshots.ps1`. The package is `dist/appli
 
 **Single purpose description**:
 
-> Fills job application forms on supported job portals (Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling, YC Work at a Startup) from a profile the user maintains in the extension's Options page, and outlines every field it filled for the user to review before they submit.
+> Fills job application forms on supported job portals (Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling, Workable, YC Work at a Startup) from a profile the user maintains in the extension's Options page, and outlines every field it filled for the user to review before they submit.
 
 **Permission justifications**:
 
@@ -66,7 +66,7 @@ fake-data pages in `src/` by `tools/screenshots.ps1`. The package is `dist/appli
 | `activeTab` | Filling from the toolbar popup or the keyboard shortcut (Alt+Shift+F) on a form embedded in a company's own careers site: the form is an iframe from a supported portal, but the top page is the company's site, which the extension has no host permission for. activeTab lets it inject only the small "Done" summary and the progress panel into that top frame, on the user's gesture. |
 | `scripting` | Two uses: injecting the extension's own content scripts into a supported portal tab that was already open when the extension was installed or updated (so the user does not have to reload), and injecting the "Done" summary / progress panel function into the top frame of an embedded form (see activeTab). Only files packaged in the extension are injected; never remote code. |
 | `notifications` | An optional desktop notification ("Done on <site>. N need you.") when the fill finishes while the user is on another tab or window. Off in Options with one checkbox. |
-| Host permissions, job portals (`*.myworkdayjobs.com`, `*.myworkday.com`, `*.myworkdaysite.com`, `boards.greenhouse.io`, `job-boards.greenhouse.io` and their `.eu.` variants, `jobs.ashbyhq.com`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.gem.com`, `*.icims.com`, `ats.rippling.com`, `workatastartup.com`, `www.ycombinator.com/companies/*`) | The sites the extension fills forms on; the content scripts run there and read the form and the job posting. Wildcard subdomains are needed because each employer has its own Workday (`<tenant>.wd5.myworkdayjobs.com`) and iCIMS (`careers-<tenant>.icims.com`) host. No other sites. |
+| Host permissions, job portals (`*.myworkdayjobs.com`, `*.myworkday.com`, `*.myworkdaysite.com`, `boards.greenhouse.io`, `job-boards.greenhouse.io` and their `.eu.` variants, `jobs.ashbyhq.com`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.gem.com`, `*.icims.com`, `ats.rippling.com`, `apply.workable.com`, `workatastartup.com`, `www.ycombinator.com/companies/*`) | The sites the extension fills forms on; the content scripts run there and read the form and the job posting. Wildcard subdomains are needed because each employer has its own Workday (`<tenant>.wd5.myworkdayjobs.com`) and iCIMS (`careers-<tenant>.icims.com`) host. No other sites. |
 | Host permission `api.anthropic.com` | The one network endpoint the extension calls: Anthropic's Messages API, from the background service worker, with the user's own key, when the user has turned Claude on. |
 | Remote code | **No.** All code is packaged. The extension uses no `eval`, loads no remote scripts, and treats Claude's replies as data (JSON answers), never as code. |
 

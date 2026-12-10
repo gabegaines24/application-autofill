@@ -31,6 +31,7 @@
     "https://jobs.gem.com/*",
     "https://*.icims.com/*",
     "https://ats.rippling.com/*",
+    "https://apply.workable.com/*",
     "https://api.anthropic.com/*",
     "https://www.workatastartup.com/*",
     "https://workatastartup.com/*",
@@ -135,6 +136,29 @@
         "shared/job.js",
         "shared/form.js",
         "adapters/rippling.js",
+        "shared/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://apply.workable.com/*"
+      ],
+      "js": [
+        "shared/core.js",
+        "shared/dom.js",
+        "shared/matching.js",
+        "shared/highlights.js",
+        "shared/controls.js",
+        "shared/ui.js",
+        "shared/donetoast.js",
+        "shared/profile.js",
+        "shared/learnrules.js",
+        "shared/prefmap.js",
+        "shared/learning.js",
+        "shared/job.js",
+        "shared/form.js",
+        "adapters/workable.js",
         "shared/main.js"
       ],
       "run_at": "document_idle"

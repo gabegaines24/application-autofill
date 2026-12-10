@@ -866,13 +866,19 @@
   // A total professional experience question ("years of professional / work / industry / full-time experience", not with a
   // skill or field after it); null when it isn't one. excludesInterns: it leaves internships out.
   function proYears(L) {
-    const m = L.match(/\byears? of (total |overall )?(professional|work|working|industry|full ?time|paid|post ?graduate)( work)? experience\b(.*)$/) ||
+    const m = L.match(/\byears? of (total |overall )?(professional|work|working|industry|full ?time|paid|post ?graduat\w*)( work)? experience\b(.*)$/) ||
+      L.match(/\byears? of non ?intern(ship)? (work |professional )?experience\b(.*)$/) ||
       L.match(/\b(professional|work|industry|full ?time) experience\b.{0,30}\b(in |how many )?years\b(.*)$/);
     if (!m) return null;
     const rest = m[m.length - 1] || "";
     if (/^\s*(with|in|using|on|doing|as|of|programming|developing|building|working with|related to)\b/.test(rest)) return null;
-    return { excludesInterns: /\bnon ?internships?\b|\bexclud\w* (any |all )?intern|\bnot (including|counting) (any )?intern|\bwithout (any )?intern|\bnon ?intern\b|\b(other than|besides) intern/.test(L) };
+    // Leaving internships out: said outright, or asking for full-time experience (your full-time roles, like Agentix's).
+    return { rest, excludesInterns: /\bnon ?internships?\b|\bexclud\w* (any |all )?intern|\bnot (including|counting) (any )?intern|\bwithout (any )?intern|\bnon ?intern\b|\b(other than|besides) intern|\bfull ?time\b/.test(L) };
   }
+  // Words a TOTAL experience question may hold after "years of (work) experience" ("do you have", "in total", "so far");
+  // anything else ("working in ML", "in the trading domain") makes it a domain question, which is yours.
+  const TOTAL_FILLER = new Set("do you have had in total overall so far till to date years year months month and or please mention the number of currently approximately roughly approx yrs enter your".split(" "));
+  const onlyFiller = (rest) => String(rest || "").split(/\s+/).filter(Boolean).every((w) => TOTAL_FILLER.has(w));
   // A work-history entry's type: Options (`type`: full-time / part-time / internship / fellowship / academic), else its title.
   function jobType(x) {
     const t = String(x.type || "").trim().toLowerCase();
@@ -907,6 +913,74 @@
     }
     if (cur) months += cur[1] - cur[0] + 1;
     return { years: Math.floor(months / 12), counted, left };
+  }
+  // TOTAL work experience (you decided internships, fellowships, part-time and TA roles count): every experience entry,
+  // overlapping ranges merged so overlapping jobs aren't counted twice, a current job (or one ending after this month)
+  // counted up to this month, months counted inclusively (Oct-Nov = 2, as Workable shows periods). A missing start month
+  // is taken as January and a missing end month as December (both logged); an entry with no start year is left out.
+  function totalWorkMonths(p) {
+    const t = today();
+    const nowM = t.year * 12 + (t.month - 1);
+    const MN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const mnum = (v) => {
+      const s = String(v || "").trim().toLowerCase();
+      if (/^\d{1,2}$/.test(s) && +s >= 1 && +s <= 12) return +s;
+      return MN.indexOf(s.slice(0, 3)) + 1;
+    };
+    const spans = [];
+    const notes = [];
+    for (const x of p.experiences || []) {
+      if (!x || !(x.title || x.company)) continue;
+      const name = `${x.title || "?"} at ${x.company || "?"}`;
+      const sy = +x.startYear;
+      if (!sy) { notes.push(`${name} left out (no start year)`); continue; }
+      let sm = mnum(x.startMonth);
+      if (!sm) { sm = 1; notes.push(`${name}: no start month, January taken`); }
+      const s = sy * 12 + sm - 1;
+      let e;
+      if (x.current || !+x.endYear) e = nowM;
+      else {
+        let em = mnum(x.endMonth);
+        if (!em) { em = 12; notes.push(`${name}: no end month, December taken`); }
+        e = Math.min(+x.endYear * 12 + em - 1, nowM);
+      }
+      if (s > nowM) { notes.push(`${name} left out (starts after this month)`); continue; }
+      if (e >= s) spans.push([s, e]);
+    }
+    spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [];
+    for (const [s, e] of spans) {
+      const last = merged[merged.length - 1];
+      if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+      else merged.push([s, e]);
+    }
+    const mm = (v) => `${String((v % 12) + 1).padStart(2, "0")}/${Math.floor(v / 12)}`;
+    const months = merged.reduce((n, [s, e]) => n + e - s + 1, 0);
+    return { months, ranges: merged.map(([s, e]) => `${mm(s)}-${mm(e)}`), notes };
+  }
+  // The option of a range list that holds an exact number of years (1.67 -> "1-2 years"; "0-1" only below 1): ranges
+  // "a-b" / "a to b" (a <= v < b; the last one also holds b), "less than / under / < N" (v < N), "N+ / N or more / more
+  // than / over / > N" (v >= N, v > N), a bare "N years" (N <= v < N + 1), "None / No experience" (v = 0). Null when no
+  // option clearly holds it (several equally, or none).
+  function expChoice(v) {
+    return (texts) => {
+      const ranges = texts.map((t) => {
+        const s = String(t || "").toLowerCase().replace(/[–—]/g, "-");
+        let m;
+        if (/^\s*(none|no (prior |work )?experience|0 years?)\s*$/.test(s)) return [t, 0, 0, true];
+        if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:-|to|through)\s*(\d+(?:\.\d+)?)/))) return [t, +m[1], +m[2], false];
+        if ((m = s.match(/(?:less than|under|fewer than|below|<)\s*(\d+(?:\.\d+)?)/))) return [t, 0, +m[1], false];
+        if ((m = s.match(/(?:more than|over|above|greater than|>)\s*(\d+(?:\.\d+)?)/))) return [t, +m[1] + 1e-9, Infinity, true];
+        if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:\+|years?\s*(?:or|and)\s*(?:more|above|over|greater))/))) return [t, +m[1], Infinity, true];
+        if ((m = s.match(/^\s*(\d+(?:\.\d+)?)\s*(?:years?|yrs?)?\s*$/))) return [t, +m[1], +m[1] + 1, false];
+        return null;
+      }).filter(Boolean);
+      const holds = (r) => v >= r[1] && (v < r[2] || (r[3] && v <= r[2]));
+      let hits = ranges.filter(holds);
+      // v on a boundary shared by two closed ranges ("1-2", "2-3" for 2): the later one; v at the end of the last range: it.
+      if (!hits.length) hits = ranges.filter((r) => v === r[2] && !ranges.some((o) => o !== r && o[1] === r[2]));
+      return hits.length === 1 ? hits[0][0] : null;
+    };
   }
   // Non-disclosure / confidentiality agreements, or restrictive agreements named together with one ("non-disclosure
   // agreement, non-solicitation agreement").
@@ -1453,15 +1527,54 @@
     // Assistant, Tutor, Grader = academic; else full-time), overlapping spans counted once, whole years; choice fields
     // by range ("< 1" for 0), blue, logged with the entries counted and left out. The plain question (internships not
     // excluded) is yours: whether they count is your call. Skill-specific years ("with Python") stay yellow.
+    // TOTAL work experience (your decision: internships, fellowships, part-time and TA roles count): "Please mention the
+    // number of years of work experience", "How many years of professional experience do you have?", "Total Work
+    // Experience: Years / Months" (also as two boxes, "Years" and "Months", under that title), "How many years of
+    // experience do you have?". Every entry summed (`totalWorkMonths`), blue, never Claude. "Years / months" in the label
+    // -> "1 year 8 months"; two boxes -> 1 and 8; a number box or plain years -> rounded down to the nearest 0.5 ("1.5");
+    // a list of ranges -> the option holding the exact value (`expChoice`; none clearly = left for you). Yours (yellow,
+    // logged): post-graduation / after graduating, relevant experience, and anything after the question that isn't filler
+    // (a domain, skill or tool: "... in the electronic trading domain"). Leaving internships out stays the full-time rule below.
     const pro = proYears(L);
-    if (pro && ["text", "radio", "dropdown", "checkgroup"].includes(f.type)) {
-      if (!pro.excludesInterns) {
+    const secL = norm(f.section || "");
+    const splitBox = /\b(total|overall) (work |professional )?experience\b/.test(secL) && /^(years?|months?)( of experience)?$|^years?( and| or)? months?$/.test(L) ? (/^years?( and| or)? months?$/.test(L) ? "both" : /^month/.test(L) ? "months" : "years") : "";
+    const bareTotal = (L.match(/\b(?:(?:total|overall) )?years? of (?:total |overall )?experience\b(.*)$/) || [])[1];
+    const namedTotal = /\b(total|overall) (work |professional |industry )?experience\b(.*)$/.exec(L);
+    const postGrad = /\bpost ?graduat\w*|\bafter (graduat\w*|(your |my )?(degree|graduation|college|university))\b|\bsince (you )?graduat\w*/.test(L);
+    const isTotal = !/\b(relevant|related)\b/.test(L) && (!!splitBox ||
+      (pro && !pro.excludesInterns && onlyFiller(pro.rest)) ||
+      (bareTotal !== undefined && onlyFiller(bareTotal)) ||
+      (!!namedTotal && onlyFiller(namedTotal[3])));
+    if ((isTotal || (pro && !pro.excludesInterns)) && ["text", "textarea", "radio", "dropdown", "checkgroup"].includes(f.type)) {
+      if (postGrad || !isTotal) {
         if (!namedLogged.has("proyears|" + f.label)) {
           namedLogged.add("proyears|" + f.label);
-          dbg("professional experience (internships not excluded): whether they count is yours, left for you (never Claude): " + f.label.slice(0, 80));
+          dbg(`work experience: ${postGrad ? "post-graduation experience" : "experience in a particular domain, skill or tool"} is yours to count, left for you (never Claude): ${f.label.slice(0, 80)}`);
         }
         return NEEDS;
       }
+      const r = totalWorkMonths(p);
+      const yrs = Math.floor(r.months / 12);
+      const rem = r.months % 12;
+      const half = Math.floor((r.months / 12) * 2) / 2;
+      const ym = r.months ? [yrs ? `${yrs} year${yrs === 1 ? "" : "s"}` : "", rem ? `${rem} month${rem === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ") : "0";
+      const asksYM = /\byears?\b.*\bmonths?\b|\bmonths?\b.*\byears?\b/.test(`${L} ${norm(f.ctrl?.getAttribute?.("placeholder") || "")}`);
+      const asksMonths = !asksYM && /\b(in )?months\b/.test(L) && !/\byears?\b/.test(L.replace(/\byears? of\b/, ""));
+      let v;
+      let how;
+      if (splitBox === "both") { v = ym; how = `years and months (${f.section})`; }
+      else if (splitBox) { v = String(splitBox === "years" ? yrs : rem); how = `the "${splitBox}" box of ${f.section}`; }
+      else if (!["text", "textarea"].includes(f.type)) { v = { choose: expChoice(r.months / 12), text: String(half), what: "total work experience" }; how = `the option holding ${(r.months / 12).toFixed(2)} years`; }
+      else if (asksYM) { v = ym; how = "years and months"; }
+      else if (asksMonths) { v = String(r.months); how = "months"; }
+      else { v = String(half); how = "years, rounded down to the nearest 0.5"; }
+      if (!namedLogged.has("proyears|" + f.label)) {
+        namedLogged.add("proyears|" + f.label);
+        dbg(`work experience: ${r.months} month${r.months === 1 ? "" : "s"} from ${r.ranges.length} merged range${r.ranges.length === 1 ? "" : "s"} (${r.ranges.join(", ") || "none"})${r.notes.length ? "; " + r.notes.join("; ") : ""} -> ${typeof v === "string" ? `"${v}" (${how}` : `${how} (a list of ranges`}; internships, fellowships, part-time and TA roles count), blue: ${f.label.slice(0, 80)}`);
+      }
+      return FIX(v);
+    }
+    if (pro && ["text", "radio", "dropdown", "checkgroup"].includes(f.type)) {
       const r = fullTimeYears(p);
       if (!namedLogged.has("proyears|" + f.label)) {
         namedLogged.add("proyears|" + f.label);
@@ -1645,6 +1758,25 @@
     // Former / other names ("Former Last Name"): none in the profile, left blank (not the last-name rule).
     if (S(/\b(former|previous|prior|other|birth) (last |family |first )?(name|surname)s?\b|\balias(es)?\b|\bnames? used\b/)) return SKIP;
     if (S(/^address type$/)) return ["Home"];
+    // Free-text boxes that are yours, never a rule, Claude or a draft (Workable's "Profile" / "Details" sections): a profile
+    // summary and a typed cover letter stay blank (yellow when required; the cover letter file is skipped the same way on
+    // Greenhouse / Rippling); a headline is filled only from a headline you saved (profile.headline; Options has no box for
+    // it yet), else blank.
+    if (["text", "textarea"].includes(f.type) && /^(your |professional |profile |career )?(summary|cover letter)$/.test(L)) {
+      if (!namedLogged.has("ownbox|" + f.label)) {
+        namedLogged.add("ownbox|" + f.label);
+        dbg(`${L}: ${f.required ? "required, left for you (yellow)" : "optional, left blank"} (your own writing; never a rule, Claude or a draft)`);
+      }
+      return f.required ? NEEDS : SKIP;
+    }
+    if (f.type === "text" && /^(your |professional )?headline$/.test(L)) {
+      if (p.headline) return p.headline;
+      if (!namedLogged.has("headline|" + f.label)) {
+        namedLogged.add("headline|" + f.label);
+        dbg(`headline: none in your profile, ${f.required ? "left for you (yellow)" : "left blank"}`);
+      }
+      return f.required ? NEEDS : SKIP;
+    }
     if (["text", "textarea"].includes(f.type) && SCHOOL_NOT_LISTED.test(L)) {
       if (!namedLogged.has("schoolnl|" + f.label)) {
         namedLogged.add("schoolnl|" + f.label);
@@ -1683,6 +1815,56 @@
     if (SC(/last name|family name|surname|lastname/)) return p.lastName;
     if (/^(full |legal )?name$|^your name$/.test(L)) return `${p.firstName || ""} ${p.lastName || ""}`.trim();
     if (SC(/e ?mail/)) return p.email;
+    // A list of your employers (Fernhollow's third job, Workable: "Please name your employers till date in a pipe separated
+    // format [ Company1 | Company2 ]" was drafted by Claude): the companies of your experience entries, most recent first
+    // (`experiencesByRecency`), each once (`sameCompany`), joined with the label's separator (a "|" in the label -> " | ",
+    // else ", "); typed as written (`AAF.literal`, never cut at a "|"), blue, never Claude. Text boxes only; a count ("How
+    // many companies ...") and the current employer keep their rules.
+    const EMPLOYER_LIST = /\b(name|list|mention|enter|provide|share|write)\b.{0,30}\b(employers|companies|organi[sz]ations)\b|\b(companies|employers|organi[sz]ations) (that )?you (have |ve )?(worked|been employed) (for|at|with)\b|\b(employers|companies) (till|to|until) date\b|^(your )?(previous|past|prior|former|all) (employers|companies)$/;
+    if (["text", "textarea"].includes(f.type) && EMPLOYER_LIST.test(L) && !/\b(how many|number of|count of)\b/.test(L) && !/\b(current|present|most recent)( or most recent)? (employer|company|organi[sz]ation)\b/.test(L) && L.length <= 200) {
+      const names = [];
+      for (const { x } of experiencesByRecency(p)) {
+        const c = String(x.company || "").trim();
+        if (c && !names.some((n) => norm(n) === norm(c) || sameCompany(n, c))) names.push(c);
+      }
+      const sep = /\|/.test(String(f.label || "")) ? " | " : ", ";
+      const v = names.join(sep);
+      if (!namedLogged.has("emplist|" + f.label)) {
+        namedLogged.add("emplist|" + f.label);
+        dbg(`employer list: ${names.length ? `[${names.join(", ")}] (your experience entries, most recent first, each once), joined with "${sep.trim()}" (${sep === " | " ? "the label's example uses a pipe" : "the label shows no pipe"}), blue` : "no company in your experience entries, left for you (never sent to Claude)"}: ${f.label.slice(0, 80)}`);
+      }
+      return names.length ? FIX(AAF.literal(v)) : NEEDS;
+    }
+    // When you joined your current employer (Fernhollow's second job: "When did you join your current employer? (Year/Month)"
+    // got the company's name from the current-employer rule below): the current job's start date, in the format the
+    // label's hint asks for ("(Year/Month)" -> 2026/11, "(MM/YYYY)" -> 11/2026, "(YYYY-MM)" -> 2026-11; no hint -> "November
+    // 2026"), blue, never Claude. Text boxes only. No current job, or no start month when the hint needs one: yours.
+    const JOIN_Q = /\bwhen (did|have) you (join|joined|start|started|begin|began)\b.{0,30}\b(current|present)\b.{0,15}\b(employer|company|organi[sz]ation|job|role|position)\b|\b(start|joining) date\b.{0,25}\b(current|present) (employer|company|organi[sz]ation|job|role|position)\b|\b(current|present) (employer|company|organi[sz]ation|job|role|position)\b.{0,15}\b(start|joining) date\b/;
+    if (["text", "textarea"].includes(f.type) && JOIN_Q.test(L) && L.length <= 160) {
+      const job = (p.experiences || []).find((x) => x && (x.company || x.title) && jobIsCurrent(x));
+      const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const mRaw = String(job?.startMonth || "").trim();
+      const m = /^\d{1,2}$/.test(mRaw) ? +mRaw : MN.findIndex((n) => n.slice(0, 3).toLowerCase() === mRaw.slice(0, 3).toLowerCase()) + 1;
+      const y = String(job?.startYear || "").trim();
+      const raw = String(f.label || "");
+      const mm = String(m).padStart(2, "0");
+      const fmt = /\b(year|yyyy)\s*\/\s*(month|mm)\b/i.test(raw) ? ["Year/Month", () => `${y}/${mm}`]
+        : /\b(month|mm)\s*\/\s*(year|yyyy)\b/i.test(raw) ? ["MM/YYYY", () => `${mm}/${y}`]
+        : /\byyyy\s*-\s*mm\b/i.test(raw) ? ["YYYY-MM", () => `${y}-${mm}`]
+        : /\b(mm|month)\s*-\s*(yyyy|year)\b/i.test(raw) ? ["MM-YYYY", () => `${mm}-${y}`]
+        : null;
+      let v;
+      let why;
+      if (!job) why = "no current job in your profile";
+      else if (!/^\d{4}$/.test(y)) why = `your current job (${job.company || job.title}) has no start year`;
+      else if (fmt && !m) why = `the label asks for ${fmt[0]}, and your current job has no start month`;
+      else v = fmt ? fmt[1]() : m ? `${MN[m - 1]} ${y}` : y;
+      if (!namedLogged.has("joined|" + f.label)) {
+        namedLogged.add("joined|" + f.label);
+        dbg(`current employer start: ${v ? `"${v}" (your current job at ${job.company || job.title} started ${m ? mm + "/" : ""}${y}; ${fmt ? `the label asks for ${fmt[0]}` : "no format hint"}), blue` : `${why}, left for you (never sent to Claude)`}: ${f.label.slice(0, 80)}`);
+      }
+      return v ? FIX(v) : NEEDS;
+    }
     // Current / most recent employer (Lever "Current company", input name "org"): the experience marked
     // current, else the first (most recent) entry.
     // Also "Current or previous employer" / "Current or previous job title" (Stitchly): the most recent
@@ -1963,6 +2145,17 @@
       (L.length <= 90 && !/^(are|do|have|will|is|would|can|could) you\b/.test(L) && !/^i (am |currently |presently )/.test(L) &&
         /\bwhere (are|do) you (currently )?(based|located|live|living|reside)|\b(which|what) (city|location|metro|area)\b.*\b(based|located|live|living|reside)\b|\bcurrent (city|location)\b|\bcurrently based\b/.test(L));
     if (asksLocation) return locationAnswer();
+    // An "Address" box whose helper text asks for the city, region / state and country, not a street (Workable: "Include
+    // your city, region, and country, so that employers can easily manage your application."; the box is a location
+    // search that Workable prefills with a guess): "City, State, Country" from your address, never the street.
+    if (/^(current |home |your )?address$/.test(L) && f.type === "text" && !ctx.splitAddress && f.desc && /\bcity\b/.test(f.desc) && /\bcountry\b/.test(f.desc) && !/\bstreet\b/.test(f.desc)) {
+      const v = [p.city, p.state, p.country].map((x) => String(x || "").trim()).filter(Boolean).join(", ");
+      if (!namedLogged.has("addrcity|" + f.label)) {
+        namedLogged.add("addrcity|" + f.label);
+        dbg(`address (the box asks for city, region and country, not a street): ${v ? `"${v}" from your address` : "no city in your profile, left for you"}`);
+      }
+      return p.city ? FIX(v) : f.required ? NEEDS : SKIP; // blue: derived from your address, double-check it
+    }
     // One field for the whole address, only when the form doesn't split it into line / city / zip.
     if (/^(current |home |permanent |residential )?(mailing |street |home )?address$/.test(L) && ["text", "textarea"].includes(f.type) && !ctx.splitAddress)
       return fullAddress(p) || undefined;
@@ -2342,7 +2535,11 @@
       return FIX({ choose: authDurationChoice, text: "Does not expire (U.S. citizen)", what: "work authorization validity" });
     }
     // Work authorization / sponsorship
-    if (T(/without (any |the need for |requiring )?(visa |employer |company )?sponsorship/)) return FIXYES(a.workAuth, "work authorization");
+    // Able / authorized to work WITHOUT sponsorship, however it's worded ("without current or future visa sponsorship",
+    // Fernhollow's second job, a textarea, got the sponsorship No: only "without (any / the need for / requiring) (visa)
+    // sponsorship" was read here, and "visa sponsorship" sent it to the sponsorship rule): the work-authorization answer.
+    // Only requiring / needing sponsorship, a visa or work authorization is the sponsorship question (below).
+    if (T(/\bwithout\b(?: \w+){0,6}? (sponsorship|sponsor|a visa|visa)\b/)) return FIXYES(a.workAuth, "work authorization");
     // "If hired, can you provide proof of eligibility?", "Can you provide documentation of your work
     // authorization upon hire?": the work-authorization answer (DataPilot; a follow-up revealed by
     // "Are you legally permitted to work..."). Before the sponsorship rule: "...proof of eligibility to
@@ -2368,7 +2565,9 @@
     // sponsorship tied to a visa / work / status / now or future, needing / requiring a sponsor, or a field named for it.
     // Also needing to obtain / renew / extend / transfer a visa or work permit (BlackRidge: "Will you need to obtain, renew,
     // extend or transfer a visa or work permit in order to commence work ... now or in the future?").
-    if (!off("sponsorship") && T(/\b(visa|immigration|employment|work) sponsorship\b|\bsponsorship\b.{0,40}\b(visa|h ?1 ?b|employment|status|immigration|now|future|require|requires|required|need|needs)\b|\b(require|requires|need|needs)\b.{0,50}\bsponsor(ship)?\b|\bsponsor(ed|ing)? (you|your|an? (visa|h ?1 ?b|employment))\b|\bh ?1 ?b\b|\bvisa status\b|^(visa )?sponsorship( required)?$|\| \S*sponsor|\b(need|needs|require|requires)( \w+){0,2} (to )?(obtain|renew|extend|transfer)\b.{0,60}\b(visa|work permit)s?\b/)) return ruled("sponsorship", FIXYES(a.sponsorship, "sponsorship"));
+    // And requiring / needing work authorization itself (Fernhollow, Workable: "Will you require work authorization of any
+    // kind?" got the work-authorization Yes, which says you need it): the sponsorship answer.
+    if (!off("sponsorship") && T(/\b(require|requires|need|needs)( \w+){0,2} (work|employment) (authori[sz]ation|permit|visa)s?\b|\b(visa|immigration|employment|work) sponsorship\b|\bsponsorship\b.{0,40}\b(visa|h ?1 ?b|employment|status|immigration|now|future|require|requires|required|need|needs)\b|\b(require|requires|need|needs)\b.{0,50}\bsponsor(ship)?\b|\bsponsor(ed|ing)? (you|your|an? (visa|h ?1 ?b|employment))\b|\bh ?1 ?b\b|\bvisa status\b|^(visa )?sponsorship( required)?$|\| \S*sponsor|\b(need|needs|require|requires)( \w+){0,2} (to )?(obtain|renew|extend|transfer)\b.{0,60}\b(visa|work permit)s?\b/)) return ruled("sponsorship", FIXYES(a.sponsorship, "sponsorship"));
     // Also "presently authorized under U.S. immigration laws to work", "legally authorized ... under immigration
     // law" (Stackline AV), the words in any order.
     if (!off("work authorization") && T(/authori[sz]ed to work|legally (authorized|eligible|permitted)|eligible to work|right to work|work authori[sz]ation|\bauthori[sz]ed\b.{0,60}\bto work\b|\bauthori[sz]ed\b.{0,40}\bimmigration laws?\b|\bimmigration laws?\b.{0,40}\bauthori[sz]ed\b/)) return ruled("work authorization", FIXYES(a.workAuth, "work authorization"));
@@ -2705,12 +2904,26 @@
     // portals send these labels to the education step, which fills them the same way; this is the main-pass rule for
     // Workday and any field the step didn't take.)
     const Lg = L.replace(/^(please )?(select|choose|enter|provide|indicate|pick|specify|input|tell us) (your |the |an? )?/, "").replace(/^(what is |whats |what was )?(your |my )/, "");
-    const gradPart = (Lg.match(/^(?:expected |anticipated |intended |projected |estimated )?(?:graduation|grad) (month|year|term|semester|date)$|^(month|year|term|semester|date) of (?:expected |anticipated )?graduation$/) || []).slice(1).find(Boolean);
-    if (gradPart && (gradPart !== "date" || Lg !== L) && !["checkbox", "checkgroup", "file", "multi"].includes(f.type)) {
+    // Also a completion year and a UG / PG prefix ("UG/PG Completion Year", Fernhollow's second job, was left for you).
+    // Past tense too ("Which year did you graduate?", Fernhollow's second job, was "classified education status: left for
+    // you"; "When did you graduate?", "In what year did you complete your degree?"): the year, or the full date in the
+    // label's format when it asks for one ("(MM/YYYY)", "date").
+    const PAST_GRAD = /^(in )?(which|what) year did you (graduate|complete (your )?(degree|studies))\b|^when did you (graduate|complete (your )?(degree|studies))\b|^year (you )?graduated$/;
+    const pastGrad = PAST_GRAD.test(Lg) && !/^(are|do|have|will|is|would|can|could) you\b/.test(Lg);
+    const pastAsksDate = pastGrad && (/\b(mm|dd|yyyy)\b/i.test(`${f.ctrl?.getAttribute?.("placeholder") || ""} ${f.label || ""}`) || /\bdate\b/.test(Lg));
+    const gradPart = pastGrad ? (pastAsksDate ? "date" : "year") : (Lg.match(/^(?:(?:ug|pg|ug pg|undergraduate|postgraduate|degree|course) )?(?:expected |anticipated |intended |projected |estimated )?(?:graduation|grad|completion) (month|year|term|semester|date)$|^(month|year|term|semester|date) of (?:expected |anticipated )?(?:graduation|completion)$/) || []).slice(1).find(Boolean);
+    if (gradPart && (gradPart !== "date" || Lg !== L || pastGrad) && !["checkbox", "checkgroup", "file", "multi"].includes(f.type)) {
       const d = parseDate(p.expectedGraduation || "");
+      const MONTHS_G = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      // No expected graduation (already graduated): your first education entry's end date.
+      const x0 = (p.education || [])[0];
+      if (!d.year && /^\d{4}$/.test(String(x0?.endYear || "").trim())) {
+        const em = String(x0.endMonth || "").trim();
+        d.year = String(x0.endYear).trim();
+        d.month = /^\d{1,2}$/.test(em) ? em : String(MONTHS_G.findIndex((n) => n.slice(0, 3).toLowerCase() === em.slice(0, 3).toLowerCase()) + 1 || "");
+      }
       const y = String(d.year || "");
       const m = Number(d.month || 0);
-      const MONTHS_G = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
       const isText = f.type === "text" || f.type === "textarea";
       let v;
       if (!y || (gradPart === "month" && !m)) v = undefined;
@@ -2718,13 +2931,14 @@
       else if (gradPart === "year") v = isText ? y : { steps: [[y], [`Class of ${y}`]], what: "graduation year" };
       else if (f.type === "date") v = d;
       else if (!isText) v = { choose: graduationChoice(d), what: `graduation ${gradPart}` };
-      else v = gradPart === "date" ? gradText(f, p) : m ? `${m <= 5 ? "Spring" : m <= 8 ? "Summer" : "Fall"} ${y}` : y;
+      else v = gradPart === "date" ? gradText(f, p.expectedGraduation ? p : { ...p, expectedGraduation: m ? `${String(m).padStart(2, "0")}/${y}` : y }) : m ? `${m <= 5 ? "Spring" : m <= 8 ? "Summer" : "Fall"} ${y}` : y;
       if (!namedLogged.has("gradpart|" + f.label)) {
         namedLogged.add("gradpart|" + f.label);
-        dbg(`graduation ${gradPart}: ${v === undefined ? `no expected graduation ${gradPart === "month" && y ? "month" : "date"} in Options, left for you (never sent to Claude)` : `${gradPart === "month" ? MONTHS_G[m - 1] : gradPart === "year" ? y : typeof v === "string" ? v : `the option for ${m ? MONTHS_G[m - 1] + " " : ""}${y}`} (expected graduation ${p.expectedGraduation}, blue)`}: ${f.label.slice(0, 80)}`);
+        dbg(`graduation ${gradPart}: ${v === undefined ? `no expected graduation ${gradPart === "month" && y ? "month" : "date"} in Options, left for you (never sent to Claude)` : `${gradPart === "month" ? MONTHS_G[m - 1] : gradPart === "year" ? y : typeof v === "string" ? v : `the option for ${m ? MONTHS_G[m - 1] + " " : ""}${y}`} (${p.expectedGraduation ? `expected graduation ${p.expectedGraduation}` : `your education's end date ${m ? m + "/" : ""}${y}`}, blue)`}: ${f.label.slice(0, 80)}`);
       }
-      // A date keeps the graduation-date rule's outlining (not blue); month / year / term are blue like the year rule.
-      return v === undefined ? NEEDS : gradPart === "date" ? v : FIX(v);
+      // A date keeps the graduation-date rule's outlining (not blue); month / year / term are blue like the year rule, and
+      // so is a past-tense question's date ("When did you graduate? (MM/YYYY)").
+      return v === undefined ? NEEDS : gradPart === "date" && !pastGrad ? v : FIX(v);
     }
     // "Intended graduation year", "Graduation year", "Year of graduation": the year of the expected graduation
     // date, blue, never Claude.
@@ -3034,12 +3248,29 @@
   // like Inc. / LLC, initials, aliases: sameCompany). Started as Lever's keep-if-matching check.
   // ALL CAPS ("APPLICANT", "TEST@EXAMPLE.COM"): iCIMS HMSY says "Do not enter information in all capitals".
   const shouting = (s) => /[A-Z].*[A-Z]/.test(s) && s === s.toUpperCase() && /[A-Z]{2}/.test(s);
+  // Two values that are the same whole number, one or both written with grouping separators ("2,027" = "2027", "1,500" =
+  // "1500", "1.500" / "1 500" too). Only values that are entirely digits, or digits in groups of three after the first
+  // 1-3 separated by commas / periods / spaces, count: "1.5", "05/2027" and phone numbers are never read this way.
+  const GROUPED_NUM = /^\d{1,3}(?:([,.   '])\d{3})(?:\1\d{3})*$/;
+  const plainNumber = (x) => {
+    const t = String(x ?? "").trim();
+    if (/^\d+$/.test(t)) return t;
+    return GROUPED_NUM.test(t) ? t.replace(/\D/g, "") : null;
+  };
+  function sameNumber(a, b) {
+    const x = plainNumber(a);
+    const y = plainNumber(b);
+    return x !== null && y !== null && x === y;
+  }
   function samePrefill(a, b, f = {}) {
     a = String(a);
     b = String(b);
     // A prefill in capitals that your profile doesn't use is replaced (same text otherwise).
     if (norm(a) === norm(b) && shouting(a) && !shouting(b)) return false;
     if (norm(a) === norm(b)) return true;
+    // A number shown with grouping separators is the same number (Fernhollow, Workable: "Which year did you graduate?"
+    // got 2027, the box showed "2,027" after blur, and the final sweep refilled it and ended "reset after fill").
+    if (sameNumber(a, b)) return true;
     const digits = (x) => String(x).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     // The label asks for a format ("Number (Format: 123-456-7890)"): the same digits in another format don't count.
     if (digits(a).length >= 7 && digits(a) === digits(b) && !/[a-z]{3}/i.test(a + b)) return !(PHONE_FORMAT.test(f.label || "") && a.trim() !== b.trim());
@@ -3073,6 +3304,8 @@
     const c = String(cur || "").trim();
     if (!c || v == null || v === "" || typeof v === "boolean") return null;
     if (Array.isArray(v)) return v.filter(Boolean).some((x) => matchesValue(c, x, f) === true);
+    // A literal (AAF.literal, "A | B" as written): compared whole, never as alternatives.
+    if (v && typeof v === "object" && v.literal) return norm(c) === norm(v.text) || samePrefill(c, v.text, f);
     if (typeof v === "object") {
       if (Array.isArray(v.school)) return v.school.some((n) => norm(n) === norm(c) || hasPhrase(c, n)) || (!!v.search && hasPhrase(c, v.search));
       // Field of study: the prefill on step 1 matches; on a later step it depends on whether an earlier

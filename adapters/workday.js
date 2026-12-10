@@ -254,6 +254,7 @@
     }
     dbg(`${what}: "${text}" didn't register (the button shows "${shownText(f)}"); left for you`);
     lf.c.dataset.wdafGaveUp = "1";
+    f.clickFailed = text; // the option exists: main.js says the click didn't register, not "no option matches"
     return false;
   }
 
@@ -750,6 +751,8 @@
     // Field of study (`fieldOfStudyValue`): a search prompt is searched term by term and matched as word
     // sets; a text box gets your field; a dropdown goes through the steps below.
     if (v?.fos && f.type === "multi") return setFieldOfStudy(f, v);
+    // A literal (AAF.literal) off a text box is its text.
+    if (v && typeof v === "object" && v.literal && !["text", "textarea"].includes(f.type)) v = v.text;
     if (Array.isArray(v?.checkAll)) return f.type === "checkgroup" ? AAF.checkAllMatching(f, v.checkAll, v.what, v.match) : false;
     if (Array.isArray(v?.school)) return f.type === "multi" ? setSchool(f, v.school) : setFieldRaw(f, v.school[0]);
     if (v?.fos && (f.type === "text" || f.type === "textarea")) return setFieldRaw(f, v.steps[0][0]);
@@ -779,7 +782,8 @@
     switch (f.type) {
       case "text":
       case "textarea": {
-        const s = String(Array.isArray(v) ? v[0] : v).split("|")[0];
+        // A literal (AAF.literal) is typed whole, "|" included; a plain "a | b" is an ordered fallback list (the first).
+        const s = v && typeof v === "object" && v.literal ? v.text : String(Array.isArray(v) ? v[0] : v).split("|")[0];
         f.picked = s;
         if (f.ctrl.value === s) return true;
         await typeInto(f.ctrl, s);

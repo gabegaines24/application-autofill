@@ -11,7 +11,7 @@ A Chrome extension (Manifest V3) that fills job applications from a profile you 
 - **Red**: a question about using AI on this application, or a possible AI-detection trap; answer it (or leave it) yourself.
 
 ## Supported portals
-Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling, and YC Work at a Startup (drafts the note to the founder only). Forms embedded on a company's own careers page (an iframe) are filled too. How well each portal works depends on how much real-page testing it has had: Workday, Greenhouse and Ashby have run on many real postings; Lever, Gem and iCIMS on a few; Rippling and YC Work at a Startup are built from captured markup and haven't been run on a live posting yet.
+Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling, Workable, and YC Work at a Startup (drafts the note to the founder only). Forms embedded on a company's own careers page (an iframe) are filled too. How well each portal works depends on how much real-page testing it has had: Workday, Greenhouse and Ashby have run on many real postings; Lever, Gem and iCIMS on a few; Rippling, Workable and YC Work at a Startup are built from captured markup and haven't been run on a live posting yet.
 
 ## Install
 1. Download or clone this repository.
@@ -68,7 +68,7 @@ git config core.hooksPath tests/hooks
 `node tools/build.js` writes `dist/application-autofill-<version>.zip` with only the files the extension needs (the manifest, its scripts, the popup and options pages, the icons), after running the privacy check on them and on `store/`. `powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1` renders the store screenshots, promo tile and icon sizes from the fake-data pages in `store/src/`. The listing text and permission justifications are in `store/listing.md`; the privacy policy is [PRIVACY.md](PRIVACY.md).
 
 ## Limitations
-- Not affiliated with, endorsed by, or supported by Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling, Y Combinator or Anthropic.
+- Not affiliated with, endorsed by, or supported by Workday, Greenhouse, Ashby, Lever, Gem, iCIMS, Rippling, Workable, Y Combinator or Anthropic.
 - Portals change their markup; a field can be missed or filled wrong. You review every answer before submitting: the outlines show what was filled and what needs you.
 - Using Claude costs API credits on your Anthropic account (a few small Haiku calls per page that has unanswered questions, plus one Sonnet call when there are drafts).
 - Chrome / Chromium only, loaded unpacked.
