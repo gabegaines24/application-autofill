@@ -528,9 +528,9 @@ ashby-duration-city-grad :: Approximately how long is your current work authoriz
 ashby-duration-city-grad :: How long is your work authorization valid for? => = "Permanent / no expiration" mark=review
 ashby-duration-city-grad :: When does your work authorization expire? => = "Does not expire (U.S. citizen)" mark=review
 ashby-duration-city-grad :: Are you legally authorized to work in the United States? => = "Yes" mark=review
-ashby-duration-city-grad :: Please list the city and state/province that you are located => = "Springfield, NY" mark=review
-ashby-duration-city-grad :: Current city and state => = "Springfield, NY" mark=review
-ashby-duration-city-grad :: Please enter the city you currently live in => = "Springfield" mark=review
+ashby-duration-city-grad :: Please list the city and state/province that you are located => = "New York, NY" mark=review
+ashby-duration-city-grad :: Current city and state => = "New York, NY" mark=review
+ashby-duration-city-grad :: Please enter the city you currently live in => = "New York" mark=review
 ashby-duration-city-grad :: Please list the city and state where your current employer i => = "" mark=needs
 ashby-duration-city-grad :: Do you currently reside in New York? => = "Yes" mark=review
 ashby-duration-city-grad :: Please select your graduation month => = "May"
@@ -548,7 +548,7 @@ ashby-duration-city-grad-visa :: !LOG => FAIL
 ashby-duration-city-grad-visa :: !LOG => questions sent, model
 workday-grad-parts :: Approximately how long is your current work authorization va => = "2+ years" mark=review
 workday-grad-parts :: How long is your work authorization valid for? => = "Permanent / no expiration" mark=review
-workday-grad-parts :: Please list the city and state/province that you are located => = "Springfield, NY" mark=review
+workday-grad-parts :: Please list the city and state/province that you are located => = "New York, NY" mark=review
 workday-grad-parts :: Please list the city and state where your current employer i => = "" mark=needs
 workday-grad-parts :: Please select your graduation month => = "May" mark=review
 workday-grad-parts :: Please select your graduation year => = "2027" mark=review
@@ -570,7 +570,7 @@ greenhouse-state-links-rerun :: Which U.S. State or Canadian Province do you res
 greenhouse-state-links-rerun :: Which state do you live in? => = "NY" mark=review
 greenhouse-state-links-rerun :: State of residence => = "New York (NY)" mark=review
 greenhouse-state-links-rerun :: Which country do you currently reside in? => = "United States" mark=review
-greenhouse-state-links-rerun :: Which city do you reside in? => = "Springfield" mark=review
+greenhouse-state-links-rerun :: Which city do you reside in? => = "New York" mark=review
 greenhouse-state-links-rerun :: Do you currently reside in New York? => = "Yes" mark=review
 greenhouse-state-links-rerun :: rerun: Country => = "+1" mark=-
 greenhouse-state-links-rerun :: rerun: Portfolio => = "" mark=-
@@ -894,3 +894,49 @@ workable-pipes :: !LOG => Claude: Please name
 # Two job locations, one per element: read as two, and the office question matches either.
 workable-pipes :: Are you able to work in the office 3 days a week? => = "YES" mark=review
 workable-pipes :: !LOG => United States New York
+ashby-auth-limits :: Will you now or in the future require sponsorship for work a => = No, mirror false mark=review
+ashby-auth-limits :: Will you now or in the future need visa sponsorship to work  => = No, mirror false mark=review
+ashby-auth-limits :: Do you require sponsorship for work authorization in the U.S => = "No" mark=review
+ashby-auth-limits :: Will you require sponsorship to work in Canada? => = -, mirror false mark=needs
+ashby-auth-limits :: Are you legally authorized to work in the U.S. or Canada? => = Yes, mirror true mark=review
+ashby-auth-limits :: Do you now or will you in the future require sponsorship for => = "" mark=needs
+ashby-auth-limits :: !LOG => the next rule ("work authorization") answers Yes
+ashby-auth-limits :: Are there any limitations on your authorization that would p => = No, mirror false mark=review
+ashby-auth-limits :: Does your work authorization expire? => = No, mirror false mark=review
+ashby-auth-limits :: Is your work authorization time-limited? => = No, mirror false mark=review
+ashby-auth-limits :: Are there any restrictions on your work authorization in the => = No, mirror false mark=review
+ashby-auth-limits :: When does your work authorization expire? => = "Does not expire (U.S. citizen)" mark=review
+ashby-auth-limits :: Are you authorized to work without restriction? => = Yes, mirror true mark=review
+ashby-auth-limits :: !LOG => classified work authorization: "Yes" from your profile (blue): Are there any limitations
+ashby-auth-limits :: We're Series B startup, have an in-office (5 days a week), m => = "I built a small tool
+ashby-auth-limits :: Our team works from our New York office five days a week. Wh => = "I built a small tool
+ashby-auth-limits :: How would you approach relocating to New York for this role, => = "I built a small tool
+ashby-auth-limits :: Tell us how you feel about working in person five days a wee => = "I built a small tool
+ashby-auth-limits :: Are you able to work from our New York office five days a we => = "Yes" mark=review
+ashby-auth-limits :: Are you willing to work onsite in our NYC office? => = "Yes" mark=review
+ashby-auth-limits :: !LOG => over something bigger and more settled? <- Yes
+greenhouse-city-state :: Please confirm your City and State => = "New York, NY" mark=review
+greenhouse-city-state :: City => = "New York" mark=-
+greenhouse-city-state :: What city do you currently live in? => = "New York" mark=review
+greenhouse-city-state :: Please list the city and state/province that you are located => = "New York, NY" mark=review
+greenhouse-city-state :: Current city and state => = "New York, NY" mark=review
+greenhouse-city-state :: State => = "New York" mark=-
+greenhouse-city-state-street :: City => = "Springfield" mark=-
+greenhouse-city-state-street :: Address line 1 => = "1 Test Street"
+greenhouse-city-state-street :: Please confirm your City and State => = "New York, NY" mark=review
+greenhouse-city-state-noloc :: Please confirm your City and State => = "Springfield, NY" mark=review
+greenhouse-city-state-noloc :: City => = "Springfield" mark=-
+greenhouse-city-state-noloc :: What city do you currently live in? => = "Springfield" mark=review
+ashby-auth-limits :: !LOG => Why does that appeal to you? <- Yes
+ashby-auth-limits :: !LOG => in our NYC office. <- Yes
+workday-next-rule :: !LOG => work authorization limits
+ashby-auth-limits :: Please explain your interest in an in-office role. => = "I built a small tool
+ashby-auth-limits :: Share why you want to work on-site. => = "I built a small tool
+ashby-auth-limits :: Explain how you'd handle a 5-day office schedule. => = "I built a small tool
+ashby-auth-limits :: Please confirm you are authorized to work in the US => = "Yes" mark=review
+ashby-auth-limits :: !LOG => Share why you want to work on-site. <- Yes
+greenhouse-city-dropdown :: Which city do you currently reside in? => = "New York" mark=review
+greenhouse-city-dropdown :: City of residence => = "Springfield" mark=review
+greenhouse-city-dropdown :: Which city do you live in? => = "New York City" mark=review
+greenhouse-city-dropdown :: Which city do you reside in today? => = "" mark=needs
+greenhouse-city-dropdown-street :: Which city do you currently reside in? => = "Springfield" mark=review

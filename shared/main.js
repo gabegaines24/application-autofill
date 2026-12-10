@@ -918,6 +918,13 @@
         //   open-ended -> drafts; other -> Claude
         //   compensation, start date, attestation, disclosure -> no rule by design: always yours (CATEGORY_YELLOW)
         const settingFor = (c, f) => {
+          // Yes / no settings only answer yes / no questions (Quillmark: an essay about the in-office culture).
+          if (AAF.openEndedAsk?.(f)) return "";
+          // Needing sponsorship, or limits / an expiry on your authorization (Quillmark: "Are there any limitations on
+          // your authorization that would prevent you from working at ... after a certain date?" got the
+          // work-authorization Yes): the sponsorship answer's basis, never the work-authorization Yes.
+          if ((c === "work authorization" || c === "sponsorship") && AAF.SPONSOR_ASK?.test(f.nl)) return a.sponsorship || "";
+          if (c === "work authorization" && AAF.AUTH_LIMIT_Q?.test(f.nl)) return a.sponsorship === "No" ? "No" : "";
           if (c === "work authorization") return a.workAuth || "";
           if (c === "sponsorship") return a.sponsorship || "";
           if (c === "relocation / office") return /relocat/.test(f.nl) ? a.relocate || "" : "";
@@ -939,8 +946,11 @@
             ask.push(f);
             continue;
           }
-          if (c === "open-ended" && !aiPolicy && ["text", "textarea"].includes(f.type) && !AAF.isLinkBox?.(f)) {
-            dbg(`classified open-ended: drafted: ${f.label.slice(0, 80)}`);
+          // An open-ended question the classifier put in a yes / no category ("Tell us how you feel about working in our
+          // NYC office five days a week.", classified relocation / office) is still open-ended: drafted, never a Yes / No.
+          const openYN = ["work authorization", "sponsorship", "relocation / office", "residence", "military / government history"].includes(c) && AAF.openEndedAsk?.(f) && !noDraftTopic(f.nl);
+          if ((c === "open-ended" || openYN) && !aiPolicy && ["text", "textarea"].includes(f.type) && !AAF.isLinkBox?.(f)) {
+            dbg(`classified ${openYN ? `${c}, but the question is open-ended, not a yes / no one` : "open-ended"}: drafted: ${f.label.slice(0, 80)}`);
             drafts.push(f);
             continue;
           }

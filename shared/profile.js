@@ -20,6 +20,17 @@
     const list = p.applicationLocation?.matches?.trim() || search || DEFAULT_LOCATION.matches;
     return { search: search || splitAlts(list)[0] || "", list };
   };
+  // The city you apply from, for city and city / state questions (never street-address fields): Options "Application
+  // location: search term" ("New York"; "New York, NY" gives its own state), else your address city; the state is your
+  // address state's abbreviation.
+  const askCity = (p) => {
+    const addrSt = STATE_ABBR[norm(p.state || "")] || p.state || "";
+    const search = String(p.applicationLocation?.search || "").trim();
+    if (!search) return { city: p.city || "", st: addrSt, from: "your address (no application location search term in Options)" };
+    const [c, s] = search.split(",").map((x) => x.trim());
+    const st = s ? STATE_ABBR[norm(s)] || (/^[a-z]{2}$/i.test(s) ? s.toUpperCase() : s) : addrSt;
+    return { city: c, st, from: `the application location search term "${search}"${s ? "" : " and your address state"}`, fromCity: `the application location search term "${search}"` };
+  };
   // Returned by a rule that must leave the field yellow (no learned answer, no Claude).
   const NEEDS = Symbol("needs");
   // Default school search keyword: the school name without generic words ("Lakeview University" -> "Lakeview").
@@ -169,6 +180,47 @@
     (texts || []).find((t) => /^(yes\b|i (hereby )?(acknowledge|agree|accept|confirm|consent|understand|have (read|reviewed|received))|acknowledged?\b|agreed?\b|accept(ed)?\b|confirm(ed)?\b)/.test(norm(t)) && !/\b(not|dont|do not|decline|disagree|no)\b/.test(norm(t))) || null;
   // Hiring notices about work-eligibility paperwork (I-9, E-Verify, proof of the right to work).
   const HIRE_NOTICE = /\b(i 9|i9|e verify|everify|employment eligibility verification)\b|\b(proof|documentation|evidence|verification) of (your )?(legal )?(right|eligibility|authori[sz]ation) to (work|be employed)\b/;
+  // A question about NEEDING sponsorship (Quillmark, Ashby: "Will you now or in the future require sponsorship for work
+  // authorization in the U.S. or Canada?" got Yes: its "No" matched no option, and the next rule asked, work
+  // authorization, matched "work authorization" in the label). Requiring / needing sponsorship is always the sponsorship
+  // question, whatever else the label says; the work-authorization rule never answers it.
+  const SPONSOR_ASK = /\b(require|requires|required|requiring|need|needs|needing)\b.{0,50}\bsponsor(ship|ed|ing)?\b|\bsponsor(ship)?\b.{0,40}\b(require|requires|required|need|needs|needed)\b/;
+  // Limits on your work authorization (Quillmark: "Are there any limitations on your authorization that would prevent
+  // you from working at Quillmark after a certain date?" got the work-authorization Yes from the classifier):
+  // limitations / restrictions / conditions on it, an expiry, a time limit, "after a certain date". A yes / no answered
+  // on the same basis as sponsorship. Not "how long / when" (the duration rule), not "authorized to work without
+  // restriction" (work authorization).
+  const AUTH_WORD = "(?:work |employment |u s |us |current )*(?:authori[sz]ation(?: to work)?|work permit|visa|immigration status|work status|right to work|ability to work|eligibility to work)";
+  const AUTH_LIMIT_Q = new RegExp(
+    `\\b(limitations?|restrictions?|limits?|conditions?|constraints?)\\b(?: \\w+){0,3}? (on|to|of|in|with) (your |the |any )?${AUTH_WORD}\\b` +
+    `|\\b${AUTH_WORD}\\b.{0,40}\\b(expire|expires|expiring|lapse|lapses|end|ends|run out|runs out)\\b` +
+    `|\\b(time limited|temporary|limited duration|expiring|time bound)\\s${AUTH_WORD}\\b` +
+    `|\\b${AUTH_WORD}\\b.{0,20}\\b(time limited|temporary|limited in (time|duration)|time bound)\\b` +
+    `|\\bprevent you from (working|being employed|continuing to work)\\b.{0,60}\\b(after|beyond|past) (a |any )?(certain|specific|particular|set|future) date\\b`);
+  // Yes / no rules only answer yes / no questions (Quillmark: the essay "We're Series B startup, have an in-office (5
+  // days a week), mission oriented culture... What draws you to an environment like that, over something bigger and
+  // more settled?" got the office rule's "Yes"). A text box / textarea whose question (the last sentence ending in "?",
+  // else the last sentence; parentheticals set aside) that does not read as yes / no (YES_NO_ASK below) is open-ended:
+  // a rule's Yes / No is never typed there (profileValue below), and the classifier's yes / no settings don't answer it
+  // (main.js): it goes the open-ended way (a draft, unless its topic is never drafted). YES_NO_START (broader) is the
+  // limitations rule's yes / no test.
+  const YES_NO_START = /^(are|is|am|was|were|do|does|did|have|has|had|will|would|can|could|should|shall|may|might)\b/;
+  const askedPart = (label) => {
+    const raw = String(label || "").replace(/\([^)]*\)/g, " ").replace(/^\s*(q(uestion)?\s*)?\d{1,2}[a-z]?\s*[.):]\s+/i, "");
+    // Dotted abbreviations are no sentence end ("authorized to work in the U.S. without ... sponsorship?" was split
+    // after "U.S.", and "S. without ..." read as not yes / no): "U.S." -> "US", "e.g." -> "eg" before splitting.
+    const folded = raw.replace(/\b(?:[A-Za-z]\.){2,}/g, (m) => m.replace(/\./g, ""));
+    const sents = folded.split(/(?<=[?!.])\s+|\.{3,}|…/).map((s) => s.trim()).filter(Boolean);
+    return norm([...sents].reverse().find((s) => /\?\s*$/.test(s)) || sents[sents.length - 1] || "");
+  };
+  // An allowlist (after "Please explain your interest in an in-office role", "Share why you want to work on-site" and
+  // "Explain how you'd handle a 5-day office schedule", which a blocklist of openings would have to keep growing for):
+  // the question reads as yes / no only when it starts with Are / Is / Will / Would / Can / Could / Do / Does / Did /
+  // Have / Has / Should, or is a confirmation ("Please confirm ...", "Confirm that ...", "I confirm ..."). Anything else
+  // on a text box / textarea is not a yes / no question.
+  const YES_NO_ASK = /^(are|is|will|would|can|could|do|does|did|have|has|should)\b|^(please )?confirm\b|^i (hereby )?confirm\b/;
+  const yesNoAsk = (f) => YES_NO_ASK.test(askedPart(f.label));
+  const openEndedAsk = (f) => ["text", "textarea"].includes(f.type) && !yesNoAsk(f);
   // Countries a citizenship / nationality / residence question can name ("Are you a citizen, national or permanent
   // resident of Iran, Cuba, North Korea or Syria?"). SANCTIONED: the U.S. export-control (embargoed) list.
   const SANCTIONED = /^(iran|cuba|north korea|dprk|syria|crimea|sudan|venezuela|belarus|russia|donetsk|luhansk)$/;
@@ -1190,7 +1242,23 @@
   // in the label, so "18 or older" keeps its 18), dropped before the rules run: Lexidos numbers its questions,
   // and rules anchored on "are you ..." missed them.
   const unnumbered = (f) => (/^\s*(q(uestion)?\s*)?\d{1,2}[a-z]?\s*[.):]\s+/i.test(f.label || "") ? norm(String(f.label).replace(/^\s*(q(uestion)?\s*)?\d{1,2}[a-z]?\s*[.):]\s+/i, "")) : f.nl);
+  // Yes / no rules only answer yes / no questions (see openEndedAsk): a rule's Yes / No (or "Yes, ..." / "No, ..." text)
+  // for an open-ended text box or textarea is dropped, logged, and the question goes the open-ended way (a draft).
   function profileValue(f, p, ctx = {}) {
+    const r = profileValueRules(f, p, ctx);
+    if (r === undefined || r === SKIP || r === NEEDS || r === ATTEST || !openEndedAsk(f)) return r;
+    let v = r && typeof r === "object" && !Array.isArray(r) && "value" in r ? r.value : r;
+    if (Array.isArray(v)) v = v[0];
+    const yn = typeof v === "boolean" || (typeof v === "string" && v.length <= 60 && /^(yes|no)\b/i.test(v.trim()));
+    if (!yn) return r;
+    if (!namedLogged.has("openyn|" + f.label)) {
+      namedLogged.add("openyn|" + f.label);
+      dbg(`yes / no answer "${show(v)}"${f.ruleName ? ` (rule "${f.ruleName}")` : ""} not used: "${askedPart(f.label).slice(0, 60)}" is an open-ended question, not a yes / no one; it goes the open-ended way: ${f.label.slice(0, 80)}`);
+    }
+    f.ruleName = "";
+    return undefined;
+  }
+  function profileValueRules(f, p, ctx = {}) {
     // Which named rule answered (`f.ruleName`), and the rules to skip (`f.skipRules`): when a rule's answer has no
     // matching option, main.js skips it and asks the rules again, so the next rule can try (BlackRidge).
     f.ruleName = "";
@@ -2095,7 +2163,9 @@
       return locationAnswer();
     }
     const cityWord = /\b(city|town|municipality)\b/.test(L), stateWord = /\b(state|province|state province)\b/.test(L) && !/\bplease state\b|\bstate (your|the|if|whether|how|what|which|why)\b/.test(L);
-    const placeCtx = /\b(located|based|live|living|reside|residing|residence|home|current|currently|today|now|present)\b/.test(L) || ctx.category === "residence";
+    const placeCtx = /\b(located|based|live|living|reside|residing|residence|home|current|currently|today|now|present)\b/.test(L) || ctx.category === "residence" ||
+      // "Please confirm your City and State" (Larchfield, Greenhouse: got the city alone from the short-label city rule).
+      /\byour (city|town)\b/.test(L) || (cityWord && stateWord);
     const cityStateAsk = ["text", "textarea"].includes(f.type) && L.length <= 160 && !/\blocation\b/.test(L) && !/^(are|do|have|will|is|would|can|could|were) you\b/.test(L) &&
       ((cityWord && placeCtx) || (stateWord && /\b(state|province) (where|in which|you)\b|\b(your|current|home) (state|province)\b|\b(state|province) of residence\b/.test(L)) ||
         (ctx.category === "residence" && /\b(city|town|state|province|where|based|located|reside|live)\b/.test(L)));
@@ -2113,19 +2183,35 @@
       const others = /\b(employer|company|organi[sz]ation|school|university|college|office|headquarters|hq|job|position|role|contact|reference|relative|parent|spouse|manager|recruiter|born|birth|previous|prior|former|last)\b/.test(L);
       const st = STATE_ABBR[norm(p.state || "")] || p.state || "";
       const want = placeChoice ? (placeChoice === "province" ? "state" : placeChoice) : cityWord && stateWord ? "city and state" : cityWord ? "city" : "state";
-      let v;
+      let v, cityFrom = "your address";
       if (others) v = "";
       else if (placeChoice) {
         // Choice fields: ordered alternatives, exact or whole-phrase matches ("New York (NY)" holds "New York").
         if (want === "state") v = p.state ? { steps: [[p.state, st, `${p.state} (${st})`, `${st} ${p.state}`, `${p.state} ${st}`].filter((x, i, a) => x && a.indexOf(x) === i)], what: "state of residence" } : "";
         else if (want === "country") v = p.country ? { steps: [countryAlts(p).map(String)], what: "country of residence" } : "";
+        // A city dropdown / combobox (not on a street-address form): Options "Application location: search term" first,
+        // then your accepted names (exact), then your address city; the same city as an accepted name last. The
+        // chooser logs the step that matched (step 1 = the search term, the last exact step = your address city).
+        else if (String(p.applicationLocation?.search || "").trim() && !ctx.splitAddress) {
+          const search = String(p.applicationLocation.search).trim(), sc = search.split(",")[0].trim(), { list } = appLocation(p);
+          const steps = [[search, sc].filter((x, i, a) => x && a.indexOf(x) === i), ...splitAlts(list).map((n) => [n]), ...(p.city ? [[p.city]] : [])];
+          v = { steps, search: sc, near: list, what: "city of residence (search term, accepted names, then your address city)" };
+          cityFrom = `the application location search term "${search}" (then your accepted names, then your address city${p.city ? ` "${p.city}"` : ""})`;
+        }
         else v = p.city ? { steps: [[p.city]], near: p.city, what: "city of residence" } : "";
       }
-      else v = want === "city and state" ? (p.city && st ? `${p.city}, ${st}` : "") : want === "city" ? p.city || "" : p.state || "";
+      // Text boxes: the city from Options "Application location: search term" (your address city when it is blank), the
+      // state as your address state abbreviation ("New York, NY"); a city question the city alone; a state question the
+      // state. Street-address fields keep your real address (the short-label rules below).
+      else {
+        const ac = askCity(p);
+        v = want === "city and state" ? (ac.city && ac.st ? `${ac.city}, ${ac.st}` : "") : want === "city" ? ac.city : p.state || "";
+        if (want !== "state") cityFrom = want === "city" ? ac.fromCity || ac.from : ac.from;
+      }
       if (!namedLogged.has("citystate|" + f.label)) {
         namedLogged.add("citystate|" + f.label);
         const shownV = typeof v === "object" ? v.steps[0][0] : v;
-        dbg(`current city / state: ${others ? "the question asks for someone else's place (an employer's, a school's, a contact's), not where you live: left for you (never sent to Claude)" : v ? `"${shownV}" from your address (the question asks for the ${want}${typeof v === "object" ? ", matched by meaning among the options" : ""}), blue` : `your address has no ${want} in Options, left for you (never sent to Claude)`}: ${f.label.slice(0, 80)}`);
+        dbg(`current city / state: ${others ? "the question asks for someone else's place (an employer's, a school's, a contact's), not where you live: left for you (never sent to Claude)" : v ? `"${shownV}" from ${cityFrom} (the question asks for the ${want}${typeof v === "object" ? ", matched by meaning among the options" : ""}), blue` : `your address has no ${want} in Options, left for you (never sent to Claude)`}: ${f.label.slice(0, 80)}`);
       }
       return v ? FIX(v) : NEEDS;
     }
@@ -2163,7 +2249,17 @@
     if (f.type === "text" && ctx.splitAddress && /^(street )?address( 1)?$/.test(L)) return p.address1;
     if (f.type === "text" && /^address 2$/.test(L)) return p.address2 || "";
     // Not a yes / no question that names a city ("Do you currently live in New York City?" got the home city).
-    if (S(/\bcity\b|municipality/) && !/^(do|are|have|will|is|would|can|could) you\b/.test(L)) return p.city;
+    // A plain "City" box: part of a street address (the form has address line / zip fields) = your address city; on its
+    // own = the application location search term's city (your address city when it is blank), like the city questions.
+    if (S(/\bcity\b|municipality/) && !/^(do|are|have|will|is|would|can|could) you\b/.test(L)) {
+      if (ctx.splitAddress) return p.city;
+      const ac = askCity(p);
+      if (!namedLogged.has("cityalone|" + f.label)) {
+        namedLogged.add("cityalone|" + f.label);
+        dbg(`city (no street address on this form): "${ac.city}" from ${ac.fromCity || ac.from}: ${f.label.slice(0, 80)}`);
+      }
+      return ac.city;
+    }
     if (S(/postal|\bzip\b/)) return p.zip;
     // "Do you currently reside in the United States?" / "... in New York?" (Stackline AV): Yes when the place is
     // your address country (any of its names), state or city; anything else is left for you. Never Claude.
@@ -2522,6 +2618,23 @@
     // no expiration / not applicable, else the longest span offered (`authDurationChoice`); a text box gets "Does not
     // expire (U.S. citizen)". Not a citizen (a visa's validity is yours) or not set: yellow, never Claude. Never the
     // work-authorization Yes / No.
+    // Limits on your work authorization (see AUTH_LIMIT_Q): a yes / no question (or a choice field) about whether it is
+    // limited, restricted, time-limited or expires. Same basis as sponsorship: not needing sponsorship (Options) = No,
+    // blue; needing it or not set = yours, never Claude. "When / how long" questions go on to the duration rule below.
+    // Needing sponsorship or a new / renewed visa (BlackRidge: "... I will need a work visa to keep working after it ends")
+    // is the sponsorship question, not this one.
+    if (AUTH_LIMIT_Q.test(L) && !/^(when|how|what|until|which|by when|for how long)\b/.test(L) && !SPONSOR_ASK.test(L) &&
+      !/\b(need|needs|require|requires)\b.{0,40}\b(obtain|renew|extend|transfer|a visa|work visa|work permit)\b/.test(L) &&
+      (YES_NO_START.test(L) || /^(any )?(limitations?|restrictions?)\b/.test(L) || ["radio", "dropdown", "checkgroup"].includes(f.type)) && ["radio", "dropdown", "checkgroup", "text", "textarea"].includes(f.type)) {
+      const none = a.sponsorship === "No";
+      if (!namedLogged.has("authlimit|" + f.label)) {
+        namedLogged.add("authlimit|" + f.label);
+        dbg(`work authorization limits (limitations / expiry, not the authorized yes / no): ${none ? `you don't need sponsorship (Options) -> No (blue)` : `sponsorship is ${a.sponsorship ? `"${a.sponsorship}"` : "not set"} in Options: your authorization's limits are yours, left for you (never sent to Claude)`}: ${f.label.slice(0, 80)}`);
+      }
+      if (!none) return NEEDS;
+      if (f.type === "text" || f.type === "textarea") return FIX("No");
+      return MEANT(false, "work authorization limits", "the applicant's work authorization has no limitations, restrictions or expiry date (no visa, no sponsorship needed)");
+    }
     const AUTH_VALID_Q = /\b(how long|how much longer|duration|length|validity|valid (for|until|through|till|to)|expir\w*|end date|until when|when does\b.{0,40}\b(expire|end|run out))\b/;
     const AUTH_THING = /\b(work authori[sz]ation|authori[sz]ation to work|employment authori[sz]ation|work permit|work visa|visa|ead|work status|immigration status|opt|cpt|stem opt)\b/;
     if (AUTH_VALID_Q.test(L) && AUTH_THING.test(L) && !/^(are|do|is|will|can|have|would|could) you\b/.test(L) && ["radio", "dropdown", "checkgroup", "text", "textarea"].includes(f.type)) {
@@ -2570,6 +2683,15 @@
     if (!off("sponsorship") && T(/\b(require|requires|need|needs)( \w+){0,2} (work|employment) (authori[sz]ation|permit|visa)s?\b|\b(visa|immigration|employment|work) sponsorship\b|\bsponsorship\b.{0,40}\b(visa|h ?1 ?b|employment|status|immigration|now|future|require|requires|required|need|needs)\b|\b(require|requires|need|needs)\b.{0,50}\bsponsor(ship)?\b|\bsponsor(ed|ing)? (you|your|an? (visa|h ?1 ?b|employment))\b|\bh ?1 ?b\b|\bvisa status\b|^(visa )?sponsorship( required)?$|\| \S*sponsor|\b(need|needs|require|requires)( \w+){0,2} (to )?(obtain|renew|extend|transfer)\b.{0,60}\b(visa|work permit)s?\b/)) return ruled("sponsorship", FIXYES(a.sponsorship, "sponsorship"));
     // Also "presently authorized under U.S. immigration laws to work", "legally authorized ... under immigration
     // law" (Stackline AV), the words in any order.
+    // A sponsorship question is never answered by the work-authorization rule (Quillmark: when the sponsorship "No" matched
+    // no option, this rule was asked next and said Yes).
+    if (!off("work authorization") && SPONSOR_ASK.test(L) && /\b(authori[sz]\w*|work|visa|immigration|employ\w*)\b/.test(L)) {
+      if (!namedLogged.has("sponsorask|" + f.label)) {
+        namedLogged.add("sponsorask|" + f.label);
+        dbg(`sponsorship question: ${off("sponsorship") ? "the sponsorship answer matched no option; " : "the sponsorship rule is off; "}never answered by the work-authorization rule, left for you (never sent to Claude): ${f.label.slice(0, 80)}`);
+      }
+      return NEEDS;
+    }
     if (!off("work authorization") && T(/authori[sz]ed to work|legally (authorized|eligible|permitted)|eligible to work|right to work|work authori[sz]ation|\bauthori[sz]ed\b.{0,60}\bto work\b|\bauthori[sz]ed\b.{0,40}\bimmigration laws?\b|\bimmigration laws?\b.{0,40}\bauthori[sz]ed\b/)) return ruled("work authorization", FIXYES(a.workAuth, "work authorization"));
     if (!off("18 or older") && T(/18 years|at least 18|age of 18|over 18|older than 18|legal working age/)) return ruled("18 or older", FIXYES(a.over18, "18 or older"));
     // "Are you a current DataPilot customer?", "...a prospective customer or partner?": No (blue).
@@ -3330,5 +3452,5 @@
     const c = compact(name);
     return (CO_ALIASES.find((g) => g.some((x) => compact(x) === c)) || []).filter((x) => compact(x) !== c);
   };
-  Object.assign(AAF, { CLASS_YEAR_Q, classYearChoice, STATE_ABBR, SECURITIES_Q, OPEN_PROMPT, isLinkBox, dateInFormat, gradText, graduationChoice, companyAliases, STUDENT_NOW, studentNow, ageCandidates, ageRange, ageChoice, countryAlts, SCHOOL_NOT_LISTED, rankedPreference, fieldOfStudyValue, highestEducation, HIGHEST_EDU, samePrefill, matchesValue, today, isPreferred, headingBefore, GOV_ATTEST, ATTEST, namedLogged, sameCompany, exactCompany, namedCompanies, placeLevel, namedSchoolAnswer, profileValue, experiencesByRecency, recentExperience, placeKeys, samePlace, mentionsHome, GOV_PROJECTS, GOV_KINDS_RX: GOV_KINDS.map(([, , re]) => re), travelChoice, fullAddress, TRAVEL_Q, RESTRICTION_Q, OFFICE_Q, NEEDS, inMetro, raceChoice, schoolKeyword, DEFAULT_LOCATION, DEFAULT_OFFICE_METRO });
+  Object.assign(AAF, { SPONSOR_ASK, AUTH_LIMIT_Q, openEndedAsk, yesNoAsk, askedPart, CLASS_YEAR_Q, classYearChoice, STATE_ABBR, SECURITIES_Q, OPEN_PROMPT, isLinkBox, dateInFormat, gradText, graduationChoice, companyAliases, STUDENT_NOW, studentNow, ageCandidates, ageRange, ageChoice, countryAlts, SCHOOL_NOT_LISTED, rankedPreference, fieldOfStudyValue, highestEducation, HIGHEST_EDU, samePrefill, matchesValue, today, isPreferred, headingBefore, GOV_ATTEST, ATTEST, namedLogged, sameCompany, exactCompany, namedCompanies, placeLevel, namedSchoolAnswer, profileValue, experiencesByRecency, recentExperience, placeKeys, samePlace, mentionsHome, GOV_PROJECTS, GOV_KINDS_RX: GOV_KINDS.map(([, , re]) => re), travelChoice, fullAddress, TRAVEL_Q, RESTRICTION_Q, OFFICE_Q, NEEDS, inMetro, raceChoice, schoolKeyword, DEFAULT_LOCATION, DEFAULT_OFFICE_METRO });
 })();
