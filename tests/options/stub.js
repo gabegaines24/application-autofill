@@ -3,6 +3,16 @@
 // saved. Fake data only. Download links (the backup export) are recorded in window.__downloads, not followed.
 (() => {
   const scenario = new URLSearchParams(location.search).get("s") || "";
+  window.__testErrors = [];
+  window.addEventListener("error", (event) => {
+    const location = event.filename ? ` at ${event.filename}:${event.lineno}` : "";
+    const stack = event.error?.stack?.split("\n").slice(1, 4).join(" <- ");
+    window.__testErrors.push(`${event.message || "Script error"}${location}${stack ? ` (${stack})` : ""}`);
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    const reason = event.reason;
+    window.__testErrors.push(`${reason?.message || reason || "Unhandled promise rejection"}`);
+  });
   // An older Chrome (1.1.0 failed there: "a.toHex is not a function"): before any page script or pdf.js loads, the
   // newer built-ins pdf.js may use are deleted, so the bundled build must bring its own polyfills.
   if (scenario === "pdf-old") {
@@ -45,7 +55,7 @@
   const LEARNED = [{ q: "What is your T-shirt size?", a: "M", type: "dropdown", at: 1 }];
   const DELETED = [{ q: "Favorite color?", a: "Blue", type: "text", at: 1, deletedAt: Date.now(), reason: "deleted by you" }];
   const RESUME = { name: "fake-resume.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0=" };
-  const full = () => ({ profile: structuredClone(FILLED), settings: { useAI: true }, learned: structuredClone(LEARNED), learnedDeleted: structuredClone(DELETED), resumeFile: RESUME, onboarding: { finished: true, how: "done" } });
+  const full = () => ({ profile: structuredClone(FILLED), settings: { useAI: true, aiConsentVersion: 1 }, learned: structuredClone(LEARNED), learnedDeleted: structuredClone(DELETED), resumeFile: RESUME, onboarding: { finished: true, how: "done" } });
   const SEEDS = {
     empty: {},
     filled: { profile: structuredClone(FILLED), resumeFile: RESUME },
@@ -71,7 +81,7 @@
     "import-cancel": full(),
     "prefill-setup": {},
     "prefill-nokey": {},
-    "prefill-existing": { profile: structuredClone(FILLED), resumeFile: RESUME, onboarding: { finished: true, how: "done" } },
+    "prefill-existing": { profile: structuredClone(FILLED), settings: { useAI: true, aiConsentVersion: 1 }, resumeFile: RESUME, onboarding: { finished: true, how: "done" } },
   };
   // The storage survives a reload of the page (sessionStorage), like chrome.storage does: the reload scenarios check
   // what was saved before it.

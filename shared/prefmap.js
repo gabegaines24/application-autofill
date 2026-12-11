@@ -87,7 +87,7 @@
     if (!checked.length || !opts.length) return [];
     const { picks, unmapped } = mapLocal(opts, checked, synonyms);
     dbg(`${what}: your areas ${show(checked)}; options ${show(opts)} -> ${picks.length ? show(picks) : "none by the synonym map"}${unmapped.length ? `; not in the map: ${show(unmapped)}` : ""}`);
-    if (!unmapped.length) return picks;
+    if (!unmapped.length || !AAF.state?.settings?.useAI || !AAF.state?.profile?.api?.key) return picks;
     let res;
     try {
       res = await AAF.untilCancel(chrome.runtime.sendMessage({ type: "MAP_PREFS", question: f.label, options: unmapped, prefs: checked }));
@@ -134,6 +134,7 @@
     const syn = opts.find((o) => fits(o) && strong.test(norm(o))) || (weak && opts.find((o) => fits(o) && weak.test(norm(o))));
     if (syn) return { text: syn, why: "same meaning" };
     let res;
+    if (!AAF.state?.settings?.useAI || !AAF.state?.profile?.api?.key) return null;
     try {
       res = await AAF.untilCancel(chrome.runtime.sendMessage({ type: "MAP_MEANING", question: question || f.label, meaning: m, detail, options: opts }));
     } catch (e) {
