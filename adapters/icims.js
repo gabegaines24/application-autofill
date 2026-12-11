@@ -21,8 +21,7 @@
 //   fill to the iframe (postMessage; the frame accepts it only from its parent on *.icims.com).
 // - Account step = a page with nothing but sign-in / create-account fields: only the email is filled. On a
 //   combined page only the passwords / security fields are skipped (sensitive on every portal).
-// - Resume: already on file (the name next to "Replace Resume") = not uploaded again. A new upload submits
-//   the form and reloads the frame; the run stops cleanly and continues in the reloaded page.
+// - Resume: users upload it manually; generic autofill fills other fields without changing file inputs.
 // - Repeatable experience / education blocks are matched by company / school; "Add More" inside the form
 //   is clicked for entries without a block.
 
@@ -205,8 +204,6 @@
     },
   };
 
-  // ----------------------------------------------------------- resume
-  // On file already: the name shown next to "Replace Resume" (`#<field>_FileNameLabel`).
   function uploadedCheck(input, name) {
     const base = (input.id || input.name || "").replace(/_File$/, "");
     const lab = byId(base + "_FileNameLabel");
@@ -215,34 +212,6 @@
     const row = input.closest(".iCIMS_TableRow, tr, fieldset");
     return row && name && text(row).includes(name) ? name : false;
   }
-  // A new upload submits the form (`this.form.submit()` with uploadResume=1) and reloads the frame with the
-  // parsed resume: note it, so the reloaded page continues the fill.
-  const CONT = "aaf-icims-continue";
-  const beforeUpload = () => {
-    try {
-      sessionStorage.setItem(CONT, String(Date.now()));
-    } catch {}
-  };
-  const afterUploadSettled = () => {
-    try {
-      sessionStorage.removeItem(CONT);
-    } catch {}
-  };
-  try {
-    const t = Number(sessionStorage.getItem(CONT));
-    if (t && Date.now() - t < 120000) {
-      sessionStorage.removeItem(CONT);
-      const go = () =>
-        setTimeout(() => {
-          if (!hasOwnForm()) return;
-          dbg("page reloaded after resume parse, continuing the fill");
-          AAF.fillPage?.();
-        }, 1500);
-      if (document.readyState === "complete") go();
-      else addEventListener("load", go, { once: true });
-    }
-  } catch {}
-
   // ----------------------------------------------------------- job posting
   // iCIMS job headers show locations like "US-CT-New London" (several separated by "|" or new lines) under
   // a "Location" / "Job Locations" heading (HMSY: `dl.iCIMS_JobHeaderGroup` dt / dd, inside the form);
@@ -277,11 +246,8 @@
     // Education in a collection is a repeatable block; a fixed education label outside one (Steadfast: plain School /
     // Degree / Major rows) goes to the education step, never the classifier.
     isEduField: (f) => f.type !== "file" && !!globalThis.AAF_LEARN_RULES?.eduFixedLabel(f.label) && !f.c.closest("fieldset.iCIMS_CollectionGroup"),
-    fileBoxSel: ".iCIMS_TableRow, [class*='upload' i], [class*='file' i], [class*='resume' i], fieldset, tr",
-    skipFile: (i) => !/resume|(^|[_\W])cv([_\W]|$)/i.test(`${i.id} ${i.name}`), // never the DD214 / other document uploads
+    skipResumeUpload: true,
     uploadedCheck,
-    beforeUpload,
-    afterUploadSettled,
     hiddenSelects: true,
     ignoreSel: ".dropdown-search",
     customSelect,

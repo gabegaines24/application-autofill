@@ -992,3 +992,5 @@ greenhouse-learn-reuse-other :: Have you ever been subject to disciplinary actio
 greenhouse-learn-reuse-other :: Why do you want to work here? => = "A draft answer from my real background." mark=review
 gem-learn-reuse :: Have you ever been subject to disciplinary action at work? => = "No"
 gem-learn-reuse :: Why do you want to work here? => = "I want to build trading tools with a small team, as I did on the data pipeline at Northwind." mark=review
+icims-resume-guard :: resume => {"value":"","files":0,"events":0}
+icims-resume-guard :: continuation fills => 0

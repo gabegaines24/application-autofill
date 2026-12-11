@@ -9,6 +9,7 @@
 //   cfg.fileBoxSel                  the wrapper around a file input that shows the uploaded file name
 //   cfg.skipFile(input)             file inputs never used for the resume (Ashby's "Autofill from resume")
 //   cfg.requiredSel                 an element inside a field container that marks it required
+//   cfg.skipResumeUpload            disable shared automated resume upload for this adapter
 //   cfg.valueFromInput              comboboxes show their value in the input itself (not react-select)
 //   cfg.dateInput(el)               text inputs that are really date pickers
 //   cfg.entrySel                    a field's own wrapper: the container never grows past it
@@ -30,7 +31,7 @@
 //   cfg.fieldInfo(ctrl)             the portal's own label for a control: { label, section } (iCIMS rows / collections)
 //   cfg.addButtons                  repeatable blocks may get more blocks from an "Add" / "Add More" button inside the form
 //   cfg.ignoreSel                   inputs that are part of a widget, never fields of their own
-//   cfg.beforeUpload()              before the resume is set (iCIMS: its upload submits the form and reloads the frame)
+//   cfg.beforeUpload()              optional hook before the resume is set
 //
 // Discovery is control-first and label-driven: every input / select / textarea / combobox, plus
 // Yes / No button toggles, grouped into fields; the label comes from label[for], aria-labelledby,
@@ -2364,7 +2365,7 @@
     // ---------------------------------------------------------------- resume
     async function uploadResume() {
       const { resumeFile } = await chrome.storage.local.get("resumeFile");
-      if (!resumeFile?.dataUrl) return false;
+      if (!resumeFile?.dataUrl && !cfg.skipResumeUpload) return false;
       const inputs = [...document.querySelectorAll('input[type="file"]')].filter((i) => !cfg.skipFile?.(i));
       if (!inputs.length) return false;
       // By id/name first (#resume vs #cover_letter), then by the nearest text that says Resume/CV.
@@ -2389,6 +2390,11 @@
         dbg(`resume: no resume file input (${inputs.length} file inputs: ${show(inputs.map((i) => i.id || i.name))})`);
         return false;
       }
+      if (cfg.skipResumeUpload) {
+        const existing = cfg.uploadedCheck?.(input, resumeFile?.name);
+        if (existing) dbg(`resume: already uploaded${typeof existing === "string" ? ` ("${existing}")` : ""}, not uploading again`);
+        return false;
+      }
       const box = input.closest(cfg.fileBoxSel) || input.parentElement;
       const uploaded = () => (cfg.uploadedCheck ? cfg.uploadedCheck(input, resumeFile.name) : (box.innerText || "").includes(resumeFile.name));
       // A file already listed: the same name is kept, a different one deleted first (then yours is uploaded).
@@ -2405,8 +2411,7 @@
       }
       const dt = new DataTransfer();
       dt.items.add(dataUrlToFile(resumeFile));
-      // Some portals submit the form on the file input's change and reload the page with the parsed resume
-      // (iCIMS). That's noticed here, and the run stops cleanly (cfg.beforeUpload can arrange to continue).
+      // Some portals submit the form on the file input's change and reload the page with the parsed resume.
       let leaving = false;
       const onLeave = () => (leaving = true);
       addEventListener("beforeunload", onLeave);
@@ -2423,7 +2428,7 @@
         dbg("resume: uploaded; the page is reloading with the parsed resume");
         return "reload";
       }
-      cfg.afterUploadSettled?.();
+
       dbg(`resume: ${ok ? "uploaded via file input" : "set the file input, but the file name never appeared"}`);
       if (ok && prior.old) dbg(`replaced resume "${prior.old}" with "${resumeFile.name}"`);
       return ok;

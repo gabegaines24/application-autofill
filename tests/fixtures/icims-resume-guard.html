@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Candidate Application - Examplecorp</title>
+<script>
+window.__logs = [];
+window.__errors = [];
+window.__resumeSubmitMarker = 0;
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => (typeof x === "string" ? x : x && x.nodeType ? "<" + x.tagName + ">" : JSON.stringify(x))).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: { firstName: "Test", lastName: "Applicant", email: "test@example.com", answers: {}, eeo: {}, api: { key: "" } },
+  settings: { useAI: false, learn: false, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "resume-test.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+window.chrome = {
+  storage: { local: {
+    get: async (keys) => {
+      const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+      const out = {};
+      for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+      return out;
+    },
+    set: async (o) => Object.assign(STORE, o),
+  }, onChanged: { addListener: () => {} } },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+// Keep marker fresh enough to trigger the legacy continuation.
+sessionStorage.setItem("aaf-icims-continue", String(Date.now() - 10000));
+</script>
+</head>
+<body>
+<!-- Synthetic iCIMS-like application page. Saved résumé is fake; upload change would mean submit/reparse. -->
+<div class="iCIMS_MainWrapper">
+  <form id="profileForm" onsubmit="event.preventDefault()">
+    <h2>Candidate Profile</h2>
+    <div class="iCIMS_TableRow">
+      <div class="iCIMS_InfoField iCIMS_TableCell">Resume</div>
+      <div class="iCIMS_InfoData iCIMS_TableCell">
+        <input type="file" id="PortalProfileFields.Resume_File" name="PortalProfileFields.Resume_File" onchange="window.__resumeSubmitMarker++">
+      </div>
+    </div>
+  </form>
+</div>
+<pre id="out"></pre>
+<!--SCRIPTS-->
+<script>
+(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const originalFillPage = AAF.fillPage;
+  window.__continuedFillCount = 0;
+  AAF.fillPage = (...args) => {
+    window.__continuedFillCount++;
+    return originalFillPage(...args);
+  };
+  await new Promise((resolve) => setTimeout(resolve, 1800));
+  const resume = document.querySelector('input[type="file"]');
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats),
+    "FIELD resume = " + JSON.stringify({ value: resume.value, files: resume.files.length, events: window.__resumeSubmitMarker }),
+    "FIELD continuation fills = " + window.__continuedFillCount,
+    ...window.__errors.map((e) => "ERR " + e),
+    ...window.__logs.map((l) => "LOG " + l),
+  ].join("\n") + "\n@@END";
+})();
+</script>
+</body>
+</html>
