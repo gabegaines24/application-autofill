@@ -226,6 +226,11 @@
   // Not when the field still shows what this extension wrote in this tab (`AAF.ours`): our own label clicks fire trusted
   // events too (during the fill, and in Ashby's re-check after it), and a rerun took them for your edits.
   const editedByUser = (f) => !AAF.ours?.(f) && [...userEdited].some((el) => el.isConnected && f.c?.contains(el));
+  // learning.js's submit sweep learns only what you answered or changed yourself.
+  AAF.editedByUser = editedByUser;
+  // Learning at submit (and on pagehide), on portals whose adapter asks for it (every form portal; Workday learns at
+  // answer time only, YC never).
+  if (A.learnOnSubmit) AAF.watchSubmit();
   // Types whose shown value is compared before writing (multiselect chips, checkboxes, dates and files
   // keep their own handling).
   const COMPARED = new Set(["text", "textarea", "dropdown", "radio"]);
@@ -474,7 +479,7 @@
         const LRW = globalThis.AAF_LEARN_RULES;
         const why = (x) => {
           const scope = x.company || LRW?.backfillScope(x)?.company;
-          return AAF.learnBlock(x.q, x.type, x.a) || (LRW?.entryCategory(x).blocked ? `category set to ${x.category}` : LRW?.garbledCompany(x) ? "garbled, re-check" : x.pending && !state.settings.learnNoReview ? "pending review" : !x.company && /\[company\]/.test(x.q || "") ? "company name lost (old general entry)" : scope ? `only for ${scope}` : "?");
+          return AAF.learnBlock(x.q, x.type, x.a, x.company) || (LRW?.entryCategory(x).blocked ? `category set to ${x.category}` : LRW?.garbledCompany(x) ? "garbled, re-check" : x.pending && !state.settings.learnNoReview ? "pending review" : !x.company && /\[company\]/.test(x.q || "") ? "company name lost (old general entry)" : scope ? `only for ${scope}` : "?");
         };
         dbg(`learned answers: ${stored.length - learned.length} not used (${[...new Set(stored.filter((x) => !learned.includes(x)).map(why))].join(", ")})`);
       }
@@ -784,7 +789,11 @@
           // One that can go stale ("previously applied", "how many companies"): blue too.
           const stale = !rel && globalThis.AAF_LEARN_RULES?.staleLearned(f.label);
           if (stale) dbg(`learned answer "${hit.a}" may be out of date (${AAF.learnedScope(hit) ? `for ${AAF.learnedScope(hit)}` : "general"}), blue so you double-check: ${f.label.slice(0, 80)}`);
-          if (reviewAll || rel || stale) { mark(f, "review"); stats.review++; }
+          // Your own free text from an earlier application to this company (learned at submit): written for that role,
+          // blue so you check it fits this one.
+          const free = !rel && !stale && (hit.type === "textarea" || String(hit.a).length > 150);
+          if (free) dbg(`learned answer: your own text from an earlier ${AAF.learnedScope(hit)} application, blue so you check it fits this role: ${f.label.slice(0, 80)}`);
+          if (reviewAll || rel || stale || free) { mark(f, "review"); stats.review++; }
           continue;
         }
         // EEO / demographic, relationship and product-usage questions: never Claude or drafts; yours (the

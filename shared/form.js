@@ -2972,6 +2972,8 @@
       lateField: (f) => (isEduField(f) || !!f.workBlock) && !isFilled(f),
       watchUserAnswers,
       // Page-type hints. These portals are a single page; fixed answers are blue everywhere anyway.
+      // learning.js: also learn your edited answers when you submit (or the page goes away), free text for this company.
+      learnOnSubmit: true,
       isFormPage: cfg.hasForm,
       isApplicationFlow: cfg.hasForm,
       isApplicationQuestionsPage: () => false,

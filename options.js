@@ -165,7 +165,7 @@ function tagFor(x) {
 function categoryPicker(i) {
   const sel = document.createElement("select");
   sel.title = "Change the category (Automatic = what the rules say)";
-  const auto = RULES.categoryOf(learned[i].q, learned[i].type, learned[i].a);
+  const auto = RULES.categoryOf(learned[i].q, learned[i].type, learned[i].a, "", learned[i].company);
   sel.add(new Option(`Automatic (${auto.category})`, ""));
   for (const c of RULES.CATEGORY_NAMES) sel.add(new Option(c, c));
   sel.value = learned[i].category || "";

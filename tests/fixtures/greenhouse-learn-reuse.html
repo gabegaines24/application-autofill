@@ -1,0 +1,120 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Data Engineer at Brambleton</title>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => (typeof x === "string" ? x : x && x.nodeType ? "<" + x.tagName + ">" : JSON.stringify(x))).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    linkedin: "https://www.linkedin.com/in/test-applicant",
+    expectedGraduation: "05/2027",
+    experiences: [{ company: "Northwind", title: "Engineering Intern", startMonth: "06", startYear: "2026", endMonth: "08", endYear: "2026" }],
+    education: [{ school: "Lakeview University", degreeOptions: "Bachelor of Engineering | BEng\nBachelor's Degree", field: "Computer Engineering", endYear: "2027" }],
+    country: "United States of America", city: "Springfield", state: "New York", zip: "10001",
+    answers: { workAuth: "Yes", sponsorship: "No", over18: "Yes", citizen: "Yes", usPerson: "Yes", clearance: "No", restrictions: "None" },
+    eeo: { gender: "", race: "" }, // not set: the EEO question is left for you
+    applicationLocation: { search: "New York", matches: "New York, NY" }, api: { key: "test-key", model: "stub" },
+  },
+  settings: { useAI: true, learn: true, drafts: true, threshold: 0.75 },
+  learned: [{"q":"Have you ever been subject to disciplinary action at work?","a":"No","type":"radio","updated":1,"classified":"general"},{"q":"Why do you want to work here?","a":"I want to build trading tools with a small team, as I did on the data pipeline at Northwind.","type":"textarea","updated":1,"classified":"general","company":"brambleton"}],
+  resumeFile: { name: "TestApplicantResume 9.27.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+window.__learnSaves = [];
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    id: "test-extension",
+    onMessage: { addListener: (fn) => (onMsg = fn) },
+    sendMessage: async (msg) => {
+      if (msg.type === "DRAFT") {
+        window.__draft = msg;
+        return { model: "stub-draft-model", included: { linkedinChars: 0, resumeChars: 0, notesChars: 0, descriptionChars: 0 }, answers: msg.questions.map((q) => ({ id: q.id, answer: "A draft answer from my real background." })) };
+      }
+      if (msg.type === "CLASSIFY_ASK") return { model: "stub-haiku", categories: msg.questions.map((q) => ({ id: q.id, category: "other" })) };
+      if (msg.type === "ASK_AI") {
+        window.__aiPayload = msg.questions;
+        // Claude knows the editor (filled, you leave it alone); not the disciplinary question (yellow, you answer it).
+        return { model: "stub-model", answers: msg.questions.map((q) => ({ id: q.id, answer: /code editor/i.test(q.question) ? "VS Code" : null, confidence: /code editor/i.test(q.question) ? 0.95 : 0 })) };
+      }
+      if (msg.type === "CLASSIFY_LEARN") return { model: "stub-haiku", categories: Object.fromEntries(msg.questions.map((q) => [q, "general"])) };
+      // The background's save at submit (background.js saveLearned): recorded; the background check is tests/bg-request.js.
+      if (msg.type === "LEARN_SAVE") { window.__learnSaves.push({ via: msg.via, entries: msg.entries }); return { saved: msg.entries.map((x) => x.q), dropped: [] }; }
+      if (msg.type === "MAP_MEANING") return { model: "stub-haiku", choice: null };
+      return {};
+    },
+  },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+
+</script>
+</head>
+<body>
+<!-- A second Brambleton application with the same questions and what greenhouse-learn-submit learned (approved): the disciplinary answer and your rewritten motivation answer are reused (no draft, no Claude for them). -->
+<h1>Software Engineer</h1>
+<div class="job__location">New York, NY</div>
+<form id="application-form" class="application--form">
+  <div class="field-wrapper"><label for="first_name">First Name</label><input id="first_name" type="text"></div>
+  <fieldset class="field-wrapper"><legend>Have you ever been subject to disciplinary action at work?</legend><label><input type="radio" name="disc" value="Yes"> Yes</label> <label><input type="radio" name="disc" value="No"> No</label></fieldset>
+  <div class="field-wrapper"><label for="q_editor">Which code editor do you use day to day?</label><input id="q_editor" type="text"></div>
+  <div class="field-wrapper"><label for="q_why">Why do you want to work here?</label><textarea id="q_why"></textarea></div>
+  <div class="field-wrapper"><label for="gender">Gender</label><select id="gender"><option value="">Select...</option><option>Male</option><option>Female</option><option>Decline to self-identify</option></select></div>
+  <button type="submit" id="submit">Submit application</button>
+</form>
+<pre id="out"></pre>
+<script>document.getElementById("application-form").addEventListener("submit", (e) => e.preventDefault());</script>
+<!--SCRIPTS-->
+<script>
+window.__submit = { clicks: 0, prevented: [] };
+const SUB = document.querySelector("#submit");
+SUB.addEventListener("click", (e) => { window.__submit.clicks++; window.__submit.prevented.push(e.defaultPrevented); e.preventDefault(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const setText = (el, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value"); d.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+const fields = () => [...document.querySelectorAll(".field-wrapper")].map((c) => {
+  const lab = (c.querySelector("legend, label").textContent || "").trim();
+  const r = c.querySelector("input[type=radio]:checked"), s = c.querySelector("select"), t = c.querySelector("input[type=text], textarea");
+  const v = r ? r.value : s ? (s.value || "") : t ? t.value : "";
+  return lab.slice(0, 60) + " = " + JSON.stringify(v) + " mark=" + (c.dataset.wdaf || c.querySelector("[data-wdaf]")?.dataset.wdaf || "-");
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const after = fields();
+  const logs1 = window.__logs.splice(0);
+
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats), "TOAST " + JSON.stringify((document.getElementById("aaf-done-toast")?.shadowRoot?.querySelector(".box")?.innerText || "").replace(/\n/g, " | ")),
+    "AI " + JSON.stringify((window.__aiPayload || []).map((q) => q.question)),
+    "DRAFT " + JSON.stringify((window.__draft?.questions || []).map((q) => q.question)),
+
+    ...window.__errors.map((e) => "ERR " + e),
+    ...logs1.map((l) => "LOG " + l),
+    ...window.__logs.map((l) => "LOG after fill: " + l),
+    ...after.map((f) => "FIELD " + f),
+
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Software Engineer at Brambleton</title>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => (typeof x === "string" ? x : x && x.nodeType ? "<" + x.tagName + ">" : JSON.stringify(x))).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    linkedin: "https://www.linkedin.com/in/test-applicant",
+    expectedGraduation: "05/2027",
+    experiences: [{ company: "Northwind", title: "Engineering Intern", startMonth: "06", startYear: "2026", endMonth: "08", endYear: "2026" }],
+    education: [{ school: "Lakeview University", degreeOptions: "Bachelor of Engineering | BEng\nBachelor's Degree", field: "Computer Engineering", endYear: "2027" }],
+    country: "United States of America", city: "Springfield", state: "New York", zip: "10001",
+    answers: { workAuth: "Yes", sponsorship: "No", over18: "Yes", citizen: "Yes", usPerson: "Yes", clearance: "No", restrictions: "None" },
+    eeo: { gender: "", race: "" }, // not set: the EEO question is left for you
+    applicationLocation: { search: "New York", matches: "New York, NY" }, api: { key: "test-key", model: "stub" },
+  },
+  settings: { useAI: true, learn: true, drafts: true, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "TestApplicantResume 9.27.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+window.__learnSaves = [];
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    id: "test-extension",
+    onMessage: { addListener: (fn) => (onMsg = fn) },
+    sendMessage: async (msg) => {
+      if (msg.type === "DRAFT") {
+        window.__draft = msg;
+        return { model: "stub-draft-model", included: { linkedinChars: 0, resumeChars: 0, notesChars: 0, descriptionChars: 0 }, answers: msg.questions.map((q) => ({ id: q.id, answer: "A draft answer from my real background." })) };
+      }
+      if (msg.type === "CLASSIFY_ASK") return { model: "stub-haiku", categories: msg.questions.map((q) => ({ id: q.id, category: "other" })) };
+      if (msg.type === "ASK_AI") {
+        window.__aiPayload = msg.questions;
+        // Claude knows the editor (filled, you leave it alone); not the disciplinary question (yellow, you answer it).
+        return { model: "stub-model", answers: msg.questions.map((q) => ({ id: q.id, answer: /code editor/i.test(q.question) ? "VS Code" : null, confidence: /code editor/i.test(q.question) ? 0.95 : 0 })) };
+      }
+      if (msg.type === "CLASSIFY_LEARN") return { model: "stub-haiku", categories: Object.fromEntries(msg.questions.map((q) => [q, "general"])) };
+      // The background's save at submit (background.js saveLearned): recorded; the background check is tests/bg-request.js.
+      if (msg.type === "LEARN_SAVE") { window.__learnSaves.push({ via: msg.via, entries: msg.entries }); return { saved: msg.entries.map((x) => x.q), dropped: [] }; }
+      if (msg.type === "MAP_MEANING") return { model: "stub-haiku", choice: null };
+      return {};
+    },
+  },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+window.AAF_TEST_TODAY = "2026-12-08T12:00:00";
+</script>
+</head>
+<body>
+<!-- Learning at submit on Workable (fake data, fictional Brambleton): the disciplinary question as Workable's styled radios
+     (yellow: Claude has no answer) you answer by clicking the option wrapper, the motivation textarea's draft you rewrite, a
+     gender radio group you answer (EEO: never learned), the editor question Claude filled and you leave alone; then your
+     click on Submit application. -->
+<div id="page"><div><h1>Software Engineer</h1><div data-ui="job-location">New York, New York, United States</div></div>
+<form data-ui="application-form">
+<section>
+<div class="styles--3IYUq"><label class="styles--3aPac"><span class="styles--1-9tY"><span><span class="styles--QTMDv" id="firstname_label"><strong>First name</strong></span></span></span><div data-role="illustrated-input"><div class="styles--3qHIU"><input id="firstname" data-ui="firstname" name="firstname" aria-labelledby="firstname_label" type="text" value=""></div></div></label></div>
+<div class="styles--3IYUq"><div class="styles--3aPac"><span class="styles--1-9tY"><span class="styles--33eUF"><strong>*</strong></span><span><span class="styles--QTMDv" id="lblQA_9100001_label"><strong>Have you ever been subject to disciplinary action at work?</strong></span></span></span><div class="styles--Bnumk"><fieldset role="radiogroup" data-ui="QA_9100001" aria-labelledby="lblQA_9100001_label"><div data-ui="option" aria-labelledby="lblQA_9100001_label radio_label_rQA_9100001x0" id="wrapper_rQA_9100001x0" role="radio" aria-checked="false" tabindex="0"><label><input id="rQA_9100001x0" tabindex="-1" aria-hidden="true" type="radio" name="QA_9100001" value="true"><div><div><span id="radio_label_rQA_9100001x0">YES</span></div></div></label></div><div data-ui="option" aria-labelledby="lblQA_9100001_label radio_label_rQA_9100001x1" id="wrapper_rQA_9100001x1" role="radio" aria-checked="false" tabindex="0"><label><input id="rQA_9100001x1" tabindex="-1" aria-hidden="true" type="radio" name="QA_9100001" value="false"><div><div><span id="radio_label_rQA_9100001x1">NO</span></div></div></label></div></fieldset></div></div></div>
+<div class="styles--3IYUq"><label class="styles--3aPac"><span class="styles--1-9tY"><span><span class="styles--QTMDv" id="QA_9100002_label"><strong>Which code editor do you use day to day?</strong></span></span></span><div data-role="illustrated-input"><div class="styles--3qHIU"><input id="QA_9100002" data-ui="QA_9100002" name="QA_9100002" aria-labelledby="QA_9100002_label" type="text" value=""></div></div></label></div>
+<div class="styles--3IYUq"><label class="styles--3aPac"><span class="styles--1-9tY"><span><span class="styles--QTMDv" id="QA_9100003_label"><strong>Why do you want to work here?</strong></span></span></span><div data-role="illustrated-input"><div class="styles--3qHIU"><textarea id="QA_9100003" data-ui="QA_9100003" name="QA_9100003" aria-labelledby="QA_9100003_label" rows="5"></textarea></div></div></label></div>
+<div class="styles--3IYUq"><div class="styles--3aPac"><span class="styles--1-9tY"><span class="styles--33eUF"><strong>*</strong></span><span><span class="styles--QTMDv" id="lblQA_9100004_label"><strong>What is your gender?</strong></span></span></span><div class="styles--Bnumk"><fieldset role="radiogroup" data-ui="QA_9100004" aria-labelledby="lblQA_9100004_label"><div data-ui="option" aria-labelledby="lblQA_9100004_label radio_label_rQA_9100004x0" id="wrapper_rQA_9100004x0" role="radio" aria-checked="false" tabindex="0"><label><input id="rQA_9100004x0" tabindex="-1" aria-hidden="true" type="radio" name="QA_9100004" value="m"><div><div><span id="radio_label_rQA_9100004x0">Male</span></div></div></label></div><div data-ui="option" aria-labelledby="lblQA_9100004_label radio_label_rQA_9100004x1" id="wrapper_rQA_9100004x1" role="radio" aria-checked="false" tabindex="0"><label><input id="rQA_9100004x1" tabindex="-1" aria-hidden="true" type="radio" name="QA_9100004" value="f"><div><div><span id="radio_label_rQA_9100004x1">Female</span></div></div></label></div><div data-ui="option" aria-labelledby="lblQA_9100004_label radio_label_rQA_9100004x2" id="wrapper_rQA_9100004x2" role="radio" aria-checked="false" tabindex="0"><label><input id="rQA_9100004x2" tabindex="-1" aria-hidden="true" type="radio" name="QA_9100004" value="d"><div><div><span id="radio_label_rQA_9100004x2">Decline to self-identify</span></div></div></label></div></fieldset></div></div></div>
+</section>
+<button data-ui="apply-button" type="submit">Submit application</button></form></div>
+<pre id="out"></pre>
+<script>
+// Workable's option wrappers: a click (on the wrapper, its label or the input) checks the input and sets aria-checked.
+for (const w of document.querySelectorAll('[data-ui="option"]')) {
+  w.addEventListener("click", (e) => {
+    const input = w.querySelector("input");
+    input.checked = true;
+    for (const o of w.closest("fieldset").querySelectorAll('[data-ui="option"]')) o.setAttribute("aria-checked", String(o === w));
+  });
+}
+document.querySelector('[data-ui="application-form"]').addEventListener("submit", (e) => e.preventDefault());
+</script>
+<!--SCRIPTS-->
+<script>
+window.__submit = { clicks: 0, prevented: [] };
+const SUB = document.querySelector("[data-ui=\"apply-button\"]");
+SUB.addEventListener("click", (e) => { window.__submit.clicks++; window.__submit.prevented.push(e.defaultPrevented); e.preventDefault(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const setText = (el, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value"); d.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+const fields = () => [...document.querySelectorAll("form .styles--3IYUq")].map((c) => {
+  const lab = (c.querySelector('[id$="_label"]')?.textContent || "").trim();
+  const r = c.querySelector("input[type=radio]:checked"), t = c.querySelector("input[type=text], textarea");
+  const v = r ? r.closest("label").textContent.trim() : t ? t.value : "";
+  return lab.slice(0, 60) + " = " + JSON.stringify(v) + " mark=" + (c.dataset.wdaf || c.querySelector("[data-wdaf]")?.dataset.wdaf || "-");
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const after = fields();
+  const logs1 = window.__logs.splice(0);
+  await sleep(500);
+  window.AAF_TEST_TRUSTED_EVENTS = true; // fixtures can't make trusted events
+  try { await (async () => {
+    const opt = (lab, t) => [...document.querySelectorAll("fieldset")].find((f) => document.getElementById(f.getAttribute("aria-labelledby")).textContent.includes(lab)).querySelectorAll('[data-ui="option"]')[t];
+    const no = opt("disciplinary", 1); no.click(); AAF.markUserEdited(no);
+    const why = document.querySelector("textarea"); setText(why, "I want to build trading tools with a small team, as I did on the data pipeline at Northwind."); AAF.markUserEdited(why);
+    const f = opt("gender", 1); f.click(); AAF.markUserEdited(f);
+  })(); } catch (e) { window.__errors.push("act: " + e.stack); }
+  await sleep(300);
+  SUB.click();
+  await sleep(300);
+  window.dispatchEvent(new Event("pagehide"));
+  await sleep(300);
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats), "TOAST " + JSON.stringify((document.getElementById("aaf-done-toast")?.shadowRoot?.querySelector(".box")?.innerText || "").replace(/\n/g, " | ")),
+    "AI " + JSON.stringify((window.__aiPayload || []).map((q) => q.question)),
+    "DRAFT " + JSON.stringify((window.__draft?.questions || []).map((q) => q.question)),
+    "SUBMIT " + JSON.stringify(window.__submit),
+    ...window.__learnSaves.map((s) => "LEARN_SAVE " + s.via + " " + JSON.stringify(s.entries)),
+    "LEARN_SAVES " + window.__learnSaves.length,
+    ...window.__errors.map((e) => "ERR " + e),
+    ...logs1.map((l) => "LOG " + l),
+    ...window.__logs.map((l) => "LOG after fill: " + l),
+    ...after.map((f) => "FIELD " + f),
+    ...fields().map((f) => "FIELD at submit: " + f),
+    "FIELD check: submit = clicks " + window.__submit.clicks + ", prevented " + window.__submit.prevented.some(Boolean),
+    "FIELD check: saves = " + window.__learnSaves.length + " (" + window.__learnSaves.map((x) => x.via).join(", ") + "), " + window.__learnSaves.reduce((n, x) => n + x.entries.length, 0) + " answers",
+    ...window.__learnSaves.flatMap((x) => x.entries.map((e) => "FIELD learned at " + x.via + ": " + e.q.slice(0, 60) + " = " + JSON.stringify(e.a.slice(0, 40)) + " company=" + (e.company || "-"))),
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>

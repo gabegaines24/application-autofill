@@ -292,7 +292,9 @@
     return EDU_FIXED.test(n);
   }
   const PROFILE_FIELD = /^((legal|preferred) )?(first|last|middle|full|given|family|legal|preferred)? ?name$|^e ?mail( address)?$|^((mobile|cell|home|primary|personal) )?(phone|telephone|cell|mobile)( number| no)?$|^contact (number|no|phone|e ?mail)$|^((street|mailing|home|current) )?address( line [12]| 2)?$|^(city|state|state province|province|zip|zip code|postal code|zip postal code|country)$/;
-  function blockedCategory(q, type = "", a = "") {
+  // `company`: the entry's company scope. Free text is learned only for one company (your rewritten draft for that
+  // company's application, reused only on its applications), never as a general answer.
+  function blockedCategory(q, type = "", a = "", company = "") {
     const n = norm(q);
     if (SENSITIVE.test(n)) return "sensitive";
     // Profile fields (name, email, phone, address: the profile answers them on every form; Steadfast learned "Email (Please
@@ -302,8 +304,8 @@
     if (aiUsageQuestion(q)) return "AI / tool usage disclosure";
     if (GENERIC_LABEL.test(n.trim())) return "search filter";
     if (GENERIC_PROMPT.test(n.trim())) return "generic label";
-    // Open-ended free text (a textarea, or any answer over 150 characters): a draft for each job.
-    if (type === "textarea" || String(a || "").trim().length > 150) return "free-text answer";
+    // Open-ended free text (a textarea, or any answer over 150 characters): a draft for each job; only for one company.
+    if ((type === "textarea" || String(a || "").trim().length > 150) && !String(company || "").trim()) return "free-text answer";
     // A selection that is itself an attestation ("I am completing the application and anti-corruption
     // certification ...", "I certify / acknowledge / agree ...").
     if (String(a || "").trim().length > 20 && ATTEST_Q.test(norm(a))) return "attestation";
@@ -360,15 +362,15 @@
   // Categories offered in Options' picker: the kinds above, "other", and the blocking ones (picking one stops reuse).
   const BLOCK_NAMES = ["sensitive", "AI / tool usage disclosure", "profile field (your profile answers it)", "EEO / self-identification", "acknowledgment / consent", "previous employment (work history rule)", "employer count (computed from your work history)", "compensation", "notice period", "availability", "location / attendance", "recruiting status", "job-specific requirement", "years of experience", "education status", "attestation", "consent", "file upload"];
   const CATEGORY_NAMES = [...CATEGORY_KINDS.map(([k]) => k), "other", ...BLOCK_NAMES];
-  function categoryOf(q, type = "", a = "", override = "") {
-    const b = blockedCategory(q, type, a);
+  function categoryOf(q, type = "", a = "", override = "", company = "") {
+    const b = blockedCategory(q, type, a, company);
     if (b) return { category: b, blocked: true };
     if (override) return { category: override, blocked: BLOCK_NAMES.includes(override), chosen: true };
     const n = norm(q);
     const hit = CATEGORY_KINDS.find(([, rx]) => rx.test(n));
     return { category: hit ? hit[0] : "other", blocked: false };
   }
-  const entryCategory = (x) => categoryOf(x?.q, x?.type, x?.a, x?.category || "");
+  const entryCategory = (x) => categoryOf(x?.q, x?.type, x?.a, x?.category || "", x?.company || "");
   // An older entry that names a company but isn't scoped to it (learned-answers review): scope it to the company it
   // names; a general relationships entry gets its original text back and that company. Returns the changed entry, or
   // null when nothing changes.

@@ -123,6 +123,38 @@ const BANNED = ["temperature", "top_p", "top_k"];
   const aiDel = (store.learnedDeleted || []).find((x) => /LLM assistance/.test(x.q));
   if (!store.learned.length && aiDel && /AI \/ tool usage disclosure/.test(aiDel.reason)) console.log(`ok   AI-usage disclosure entry removed on start: "${aiDel.reason}"`);
   else { console.log(`FAIL AI-usage disclosure entry: learned ${JSON.stringify(store.learned)}, deleted ${JSON.stringify(store.learnedDeleted)}`); failed++; }
+  // Learning at submit (shared/learning.js learnSweep -> LEARN_SAVE -> saveLearned): the same answer to an approved entry
+  // stays approved; free text is saved only with a company (pending review); free text without one is dropped; a
+  // question the classifier puts in a never-learn category is dropped.
+  {
+    store.learned = [{ q: "Do you hold a CFA charter?", a: "No", type: "radio", updated: 1 }];
+    store.learnedDeleted = [];
+    const saved = reply;
+    reply = { status: 200, json: { content: [{ type: "text", text: "[{\"id\": 2, \"category\": \"sensitive\"}]" }], stop_reason: "end_turn" } };
+    const r = await ctx.saveLearned([
+      { q: "Do you hold a CFA charter?", a: "No", type: "radio" },
+      { q: "Why do you want to work here?", a: "I want to build trading tools with a small team.", type: "textarea", company: "brambleton" },
+      { q: "What is your favourite snack?", a: "Apples", type: "text" },
+      { q: "Why do you want to work here?", a: "No company to keep it for.", type: "textarea" },
+    ]);
+    reply = saved;
+    const cfa = store.learned.find((x) => /CFA/.test(x.q));
+    const why = store.learned.find((x) => /work here/.test(x.q));
+    const ok = cfa && !cfa.pending && why?.company === "brambleton" && why.pending && !store.learned.some((x) => /snack/.test(x.q)) &&
+      store.learned.length === 2 && r.dropped.some((d) => /snack/.test(d.q) && d.kind === "sensitive") && r.dropped.some((d) => d.kind === "free-text answer");
+    if (ok) console.log(`ok   learning at submit: approved answer kept approved, free text saved only for brambleton (pending), dropped: ${r.dropped.map((d) => d.kind).join(", ")}`);
+    else { console.log(`FAIL learning at submit: ${JSON.stringify({ r, learned: store.learned })}`); failed++; }
+    // The start-up purge keeps it (free text with a company isn't "free-text answer"); without a company it goes.
+    store.learned.push({ q: "Tell us about yourself.", a: "An older free-text entry with no company.", type: "textarea", updated: 1 });
+    for (const x of store.learned) x.classified = "general";
+    await ctx.purgeLearned();
+    const kept = store.learned.some((x) => /work here/.test(x.q) && x.company === "brambleton");
+    const gone = (store.learnedDeleted || []).some((x) => /Tell us about yourself/.test(x.q) && /free-text answer/.test(x.reason));
+    if (kept && gone) console.log("ok   start-up purge: free text kept for brambleton, unscoped free text moved to Recently deleted");
+    else { console.log(`FAIL purge of free text: ${JSON.stringify({ learned: store.learned, deleted: store.learnedDeleted })}`); failed++; }
+    store.learned = [];
+    store.learnedDeleted = [];
+  }
   // The meaning mapper's budget and a reply cut off at max_tokens (Kestrel: 200 tokens cut it off, and the retry carried
   // the truncated reply): sent again as the same request (one user message, the DETAIL line kept, no truncated
   // assistant turn) with four times the room.

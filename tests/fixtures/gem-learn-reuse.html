@@ -1,0 +1,152 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Data Engineer at Brambleton</title>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => (typeof x === "string" ? x : x && x.nodeType ? "<" + x.tagName + ">" : JSON.stringify(x))).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    linkedin: "https://www.linkedin.com/in/test-applicant",
+    expectedGraduation: "05/2027",
+    experiences: [{ company: "Northwind", title: "Engineering Intern", startMonth: "06", startYear: "2026", endMonth: "08", endYear: "2026" }],
+    education: [{ school: "Lakeview University", degreeOptions: "Bachelor of Engineering | BEng\nBachelor's Degree", field: "Computer Engineering", endYear: "2027" }],
+    country: "United States of America", city: "Springfield", state: "New York", zip: "10001",
+    answers: { workAuth: "Yes", sponsorship: "No", over18: "Yes", citizen: "Yes", usPerson: "Yes", clearance: "No", restrictions: "None" },
+    eeo: { gender: "", race: "" }, // not set: the EEO question is left for you
+    applicationLocation: { search: "New York", matches: "New York, NY" }, api: { key: "test-key", model: "stub" },
+  },
+  settings: { useAI: true, learn: true, drafts: true, threshold: 0.75 },
+  learned: [{"q":"Have you ever been subject to disciplinary action at work?","a":"No","type":"radio","updated":1,"classified":"general"},{"q":"Why do you want to work here?","a":"I want to build trading tools with a small team, as I did on the data pipeline at Northwind.","type":"textarea","updated":1,"classified":"general","company":"brambleton"}],
+  resumeFile: { name: "TestApplicantResume 9.27.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+window.__learnSaves = [];
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    id: "test-extension",
+    onMessage: { addListener: (fn) => (onMsg = fn) },
+    sendMessage: async (msg) => {
+      if (msg.type === "DRAFT") {
+        window.__draft = msg;
+        return { model: "stub-draft-model", included: { linkedinChars: 0, resumeChars: 0, notesChars: 0, descriptionChars: 0 }, answers: msg.questions.map((q) => ({ id: q.id, answer: "A draft answer from my real background." })) };
+      }
+      if (msg.type === "CLASSIFY_ASK") return { model: "stub-haiku", categories: msg.questions.map((q) => ({ id: q.id, category: "other" })) };
+      if (msg.type === "ASK_AI") {
+        window.__aiPayload = msg.questions;
+        // Claude knows the editor (filled, you leave it alone); not the disciplinary question (yellow, you answer it).
+        return { model: "stub-model", answers: msg.questions.map((q) => ({ id: q.id, answer: /code editor/i.test(q.question) ? "VS Code" : null, confidence: /code editor/i.test(q.question) ? 0.95 : 0 })) };
+      }
+      if (msg.type === "CLASSIFY_LEARN") return { model: "stub-haiku", categories: Object.fromEntries(msg.questions.map((q) => [q, "general"])) };
+      // The background's save at submit (background.js saveLearned): recorded; the background check is tests/bg-request.js.
+      if (msg.type === "LEARN_SAVE") { window.__learnSaves.push({ via: msg.via, entries: msg.entries }); return { saved: msg.entries.map((x) => x.q), dropped: [] }; }
+      if (msg.type === "MAP_MEANING") return { model: "stub-haiku", choice: null };
+      return {};
+    },
+  },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+
+</script>
+</head>
+<body>
+<!-- A second Brambleton application on Gem: the disciplinary button dropdown gets your learned No, the motivation textarea your rewritten answer. -->
+<div class="flex-30"><div class="jobPostingHeader-29">Software Engineer</div><div class="attributesContainer-31"><div class="flex-30"><i class="container-18"></i><div class="iconLabel-32"><span>New York, NY</span></div></div><div class="flex-30"><i class="container-18"></i><div class="labelText-33">In office</div></div></div></div>
+<div class="formContainer-25"><div class="formLayout-43"><div class="h2-45 primary-51">Ready to apply?</div><div class="form-38" id="form"></div>
+<button type="submit" class="button-130" id="apply">Apply</button></div></div>
+<pre id="out"></pre>
+<script>
+const chev = '<i class="container-18 small-20"></i>';
+const block = (label, inner) => `<div class="flex-30" style="gap: 6px; flex-direction: column;"><div class="flex-30" style="gap: 4px; flex-direction: column;"><span class="bodyImportant-47 primary-51">${label}<span class="requiredAsterisk-110"> *</span></span></div>${inner}</div>`;
+let k = 0;
+const drop = () => `<div><div class="flex-30"><button type="button" class="button-115 button-d${k++}-129 inputGroupEligible-92 normal-125 secondary-118"><div class="buttonContentContainer-111">Select an option</div>${chev}</button></div></div>`;
+const text = () => '<div class="textField-77"><div class="inputWrapper-80"><input class="input-84" type="text"></div></div>';
+const area = () => '<div class="textareaField-130"><div class="growWrap-131"><textarea class="textarea-132"></textarea></div></div>';
+
+// Gem's button dropdowns (the real structure, gem-dropdown-raw.html): a click opens a portal menu at body level.
+const OPTS = {};
+const closeMenu = () => document.getElementById("floating-ui-portal")?.remove();
+function wireDrops() {
+  for (const btn of document.querySelectorAll("#form button[type=button]")) {
+    const lab = btn.closest('[class^="form-"] > .flex-30').querySelector('[class^="bodyImportant-"]').firstChild.textContent.trim();
+    btn.addEventListener("click", () => {
+      if (document.getElementById("floating-ui-portal")?.dataset.for === lab) return closeMenu();
+      closeMenu();
+      const portal = document.createElement("div"); portal.id = "floating-ui-portal"; portal.dataset.for = lab;
+      portal.innerHTML = `<div data-floating-ui-portal=""><menu role="listbox" class="menu-172" tabindex="-1" aria-orientation="vertical">${OPTS[lab].map((o) => `<li class="selectOption-183" tabindex="0" role="option" aria-selected="false" aria-disabled="false"><div class="mainContent-184"><div><div class="text-185">${o}</div></div></div></li>`).join("")}</menu></div>`;
+      for (const li of portal.querySelectorAll("li")) li.addEventListener("click", () => {
+        btn.querySelector('[class^="buttonContentContainer-"]').textContent = li.textContent.trim();
+        closeMenu();
+      });
+      document.body.appendChild(portal);
+    });
+  }
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+OPTS["Have you ever been subject to disciplinary action at work?"] = ["Yes", "No"];
+OPTS["Gender"] = ["Male", "Female", "Decline to self-identify"];
+document.getElementById("form").innerHTML = [
+  block("First name", text()),
+  block("Have you ever been subject to disciplinary action at work?", drop()),
+  block("Which code editor do you use day to day?", text()),
+  block("Why do you want to work here?", area()),
+  block("Gender", drop()),
+].join("");
+wireDrops();
+</script>
+<!--SCRIPTS-->
+<script>
+window.__submit = { clicks: 0, prevented: [] };
+const SUB = document.querySelector("#apply");
+SUB.addEventListener("click", (e) => { window.__submit.clicks++; window.__submit.prevented.push(e.defaultPrevented); e.preventDefault(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const setText = (el, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value"); d.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+const fields = () => [...document.querySelectorAll('[class^="form-"] > .flex-30')].map((c) => {
+  const lab = (c.querySelector('[class^="bodyImportant-"]')?.firstChild.textContent || "").trim();
+  const b = c.querySelector("button[type=button]"), t = c.querySelector("input[type=text], textarea");
+  const v = b ? b.innerText.trim() : t ? t.value : "";
+  return lab.slice(0, 60) + " = " + JSON.stringify(v) + " mark=" + (c.dataset.wdaf || c.querySelector("[data-wdaf]")?.dataset.wdaf || "-");
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const after = fields();
+  const logs1 = window.__logs.splice(0);
+
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats), "TOAST " + JSON.stringify((document.getElementById("aaf-done-toast")?.shadowRoot?.querySelector(".box")?.innerText || "").replace(/\n/g, " | ")),
+    "AI " + JSON.stringify((window.__aiPayload || []).map((q) => q.question)),
+    "DRAFT " + JSON.stringify((window.__draft?.questions || []).map((q) => q.question)),
+
+    ...window.__errors.map((e) => "ERR " + e),
+    ...logs1.map((l) => "LOG " + l),
+    ...window.__logs.map((l) => "LOG after fill: " + l),
+    ...after.map((f) => "FIELD " + f),
+
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>

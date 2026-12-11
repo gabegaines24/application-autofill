@@ -961,3 +961,34 @@ gem-dropdowns-multi :: Are you open to working onsite at least 4 days a week? =>
 gem-dropdowns-multi :: Will you now or in the future require Larkmoor Capital to sp => = "No" mark=review
 gem-dropdowns-multi :: !LOG => job location: "USA"
 gem-dropdowns-multi :: !LOG => job location: not found
+greenhouse-learn-submit :: check: submit => clicks 1, prevented false
+greenhouse-learn-submit :: check: saves => = 1 (submit), 2 answers
+greenhouse-learn-submit :: learned at submit: Have you ever been subject to disciplinary action at => = "No" company=-
+greenhouse-learn-submit :: learned at submit: Why do you want to work here? => company=brambleton
+greenhouse-learn-submit :: !LOG => learned: Which code editor
+greenhouse-learn-submit :: !LOG => learned: Gender
+greenhouse-learn-submit :: !LOG => learned: First Name
+ashby-learn-submit :: check: submit => clicks 1, prevented false
+ashby-learn-submit :: check: saves => = 1 (submit), 2 answers
+ashby-learn-submit :: learned at submit: Have you ever been subject to disciplinary action at => = "No" company=-
+ashby-learn-submit :: learned at submit: Why do you want to work here? => company=brambleton
+ashby-learn-submit :: !LOG => learned: Which code editor
+ashby-learn-submit :: !LOG => learned: Gender
+gem-learn-submit :: check: submit => clicks 1, prevented false
+gem-learn-submit :: check: saves => = 1 (submit), 2 answers
+gem-learn-submit :: learned at submit: Have you ever been subject to disciplinary action at => = "No" company=-
+gem-learn-submit :: learned at submit: Why do you want to work here? => company=brambleton
+gem-learn-submit :: !LOG => learned: Which code editor
+gem-learn-submit :: !LOG => learned: Gender
+workable-learn-submit :: check: submit => clicks 1, prevented false
+workable-learn-submit :: check: saves => = 1 (submit), 2 answers
+workable-learn-submit :: learned at submit: Have you ever been subject to disciplinary action at => = "NO" company=-
+workable-learn-submit :: learned at submit: Why do you want to work here? => company=brambleton
+workable-learn-submit :: !LOG => learned: Which code editor
+workable-learn-submit :: !LOG => learned: What is your gender
+greenhouse-learn-reuse :: Have you ever been subject to disciplinary action at work? => = "No"
+greenhouse-learn-reuse :: Why do you want to work here? => = "I want to build trading tools with a small team, as I did on the data pipeline at Northwind." mark=review
+greenhouse-learn-reuse-other :: Have you ever been subject to disciplinary action at work? => = "No"
+greenhouse-learn-reuse-other :: Why do you want to work here? => = "A draft answer from my real background." mark=review
+gem-learn-reuse :: Have you ever been subject to disciplinary action at work? => = "No"
+gem-learn-reuse :: Why do you want to work here? => = "I want to build trading tools with a small team, as I did on the data pipeline at Northwind." mark=review

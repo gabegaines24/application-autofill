@@ -113,6 +113,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .catch((e) => sendResponse({ error: String(e?.message || e) }));
     return true;
   }
+  if (msg?.type === "LEARN_SAVE") {
+    saveLearned(msg.entries || [])
+      .then(sendResponse)
+      .catch((e) => sendResponse({ error: String(e?.message || e) }));
+    return true;
+  }
   if (msg?.type === "PURGE_LEARNED") {
     purgeLearned().then(() => sendResponse({ ok: true }));
     return true;
@@ -884,6 +890,42 @@ async function classifyQuestions(questions) {
   }
   return { categories: out, model: CLASSIFY_MODEL };
 }
+// Answers learned at submit (shared/learning.js learnSweep): the content side has already run every pattern check; here
+// they're classified (one batch, the learning classifier's cache) and merged into `learned` like learn() does: a
+// never-learn category is dropped, the same answer to an approved entry stays approved, anything else waits in Pending
+// review unless "Reuse learned answers without review" is on. Done here so it completes after the page has gone.
+async function saveLearned(entries) {
+  entries = entries.filter((x) => x && String(x.q || "").trim() && String(x.a || "").trim());
+  if (!entries.length) return { saved: [], dropped: [] };
+  const cls = await classifyQuestions(entries.map((x) => x.q)).catch((e) => ({ error: String(e?.message || e) }));
+  const kinds = cls?.categories || {};
+  const { learned = [], settings = {} } = await chrome.storage.local.get(["learned", "settings"]);
+  const saved = [];
+  const dropped = [];
+  for (const x of entries) {
+    const kind = kinds[String(x.q).trim()] || "";
+    if (kind && kind !== "general") {
+      dropped.push({ q: x.q, kind });
+      continue;
+    }
+    // The pattern checks once more, with the entry's company (free text is allowed only for one company).
+    const cat = RULES.blockedCategory(x.q, x.type, x.a, x.company);
+    if (cat) {
+      dropped.push({ q: x.q, kind: cat });
+      continue;
+    }
+    const n = RULES.norm(x.q);
+    const i = learned.findIndex((y) => RULES.norm(y.q) === n && (y.company || "") === (x.company || ""));
+    const same = i >= 0 && learned[i].a === x.a && !learned[i].pending;
+    const entry = { q: x.q, a: x.a, type: x.type, updated: Date.now(), ...(kind ? { classified: kind } : {}), ...(x.company ? { company: x.company } : {}), ...(same || settings.learnNoReview ? {} : { pending: true }) };
+    if (i >= 0) learned[i] = entry;
+    else learned.push(entry);
+    saved.push(x.q);
+  }
+  if (saved.length) await chrome.storage.local.set({ learned });
+  return { saved, dropped, ...(cls?.error ? { classifier: cls.error } : {}) };
+}
+
 // Pending review entries go through the classifier too (once each: `classified` is stored), and the ones in a
 // never-learn category move to Recently deleted, "removed automatically (<category>, classified)".
 async function classifyPending() {
@@ -925,7 +967,7 @@ async function purgeLearned() {
       x = fx;
       scoped++;
     }
-    const cat = x.restored ? null : RULES.blockedCategory(x.q, x.type, x.a);
+    const cat = x.restored ? null : RULES.blockedCategory(x.q, x.type, x.a, x.company);
     if (cat) moved.push({ ...x, deletedAt: now, reason: `removed automatically (${cat})` });
     else keep.push(x);
   }
@@ -934,7 +976,7 @@ async function purgeLearned() {
   const back = [];
   const stillDeleted = [];
   for (const x of learnedDeleted) {
-    if (/^removed automatically/.test(x.reason || "") && !/, classified\)$/.test(x.reason || "") && !RULES.blockedCategory(x.q, x.type, x.a) && !keep.some((k) => RULES.norm(k.q) === RULES.norm(x.q))) {
+    if (/^removed automatically/.test(x.reason || "") && !/, classified\)$/.test(x.reason || "") && !RULES.blockedCategory(x.q, x.type, x.a, x.company) && !keep.some((k) => RULES.norm(k.q) === RULES.norm(x.q))) {
       const { deletedAt, reason, ...entry } = x;
       delete entry.pending;
       back.push(entry);

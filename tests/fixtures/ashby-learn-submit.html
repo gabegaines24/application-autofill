@@ -1,0 +1,147 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Software Engineer at Brambleton</title>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => (typeof x === "string" ? x : x && x.nodeType ? "<" + x.tagName + ">" : JSON.stringify(x))).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    linkedin: "https://www.linkedin.com/in/test-applicant",
+    expectedGraduation: "05/2027",
+    experiences: [{ company: "Northwind", title: "Engineering Intern", startMonth: "06", startYear: "2026", endMonth: "08", endYear: "2026" }],
+    education: [{ school: "Lakeview University", degreeOptions: "Bachelor of Engineering | BEng\nBachelor's Degree", field: "Computer Engineering", endYear: "2027" }],
+    country: "United States of America", city: "Springfield", state: "New York", zip: "10001",
+    answers: { workAuth: "Yes", sponsorship: "No", over18: "Yes", citizen: "Yes", usPerson: "Yes", clearance: "No", restrictions: "None" },
+    eeo: { gender: "", race: "" }, // not set: the EEO question is left for you
+    applicationLocation: { search: "New York", matches: "New York, NY" }, api: { key: "test-key", model: "stub" },
+  },
+  settings: { useAI: true, learn: true, drafts: true, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "TestApplicantResume 9.27.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+window.__learnSaves = [];
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    id: "test-extension",
+    onMessage: { addListener: (fn) => (onMsg = fn) },
+    sendMessage: async (msg) => {
+      if (msg.type === "DRAFT") {
+        window.__draft = msg;
+        return { model: "stub-draft-model", included: { linkedinChars: 0, resumeChars: 0, notesChars: 0, descriptionChars: 0 }, answers: msg.questions.map((q) => ({ id: q.id, answer: "A draft answer from my real background." })) };
+      }
+      if (msg.type === "CLASSIFY_ASK") return { model: "stub-haiku", categories: msg.questions.map((q) => ({ id: q.id, category: "other" })) };
+      if (msg.type === "ASK_AI") {
+        window.__aiPayload = msg.questions;
+        // Claude knows the editor (filled, you leave it alone); not the disciplinary question (yellow, you answer it).
+        return { model: "stub-model", answers: msg.questions.map((q) => ({ id: q.id, answer: /code editor/i.test(q.question) ? "VS Code" : null, confidence: /code editor/i.test(q.question) ? 0.95 : 0 })) };
+      }
+      if (msg.type === "CLASSIFY_LEARN") return { model: "stub-haiku", categories: Object.fromEntries(msg.questions.map((q) => [q, "general"])) };
+      // The background's save at submit (background.js saveLearned): recorded; the background check is tests/bg-request.js.
+      if (msg.type === "LEARN_SAVE") { window.__learnSaves.push({ via: msg.via, entries: msg.entries }); return { saved: msg.entries.map((x) => x.q), dropped: [] }; }
+      if (msg.type === "MAP_MEANING") return { model: "stub-haiku", choice: null };
+      return {};
+    },
+  },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+
+</script>
+</head>
+<body>
+<!-- Learning at submit on Ashby (fake data, fictional Brambleton): the disciplinary Yes / No toggle (yellow: Claude has no
+     answer) you answer, the motivation textarea's draft you rewrite, the survey's Gender radios you answer (EEO: never
+     learned), the editor question Claude filled and you leave alone; then your click on Submit Application. -->
+<h1>Software Engineer</h1>
+<div class="ashby-application-form-container">
+<div class="ashby-application-form-section-container">
+  <div class="ashby-application-form-field-entry" data-field-path="_systemfield_name"><label class="ashby-application-form-question-title _required_x" for="_systemfield_name">Name</label><input class="ashby-application-form-input-text" id="_systemfield_name" name="_systemfield_name" type="text" required></div>
+  <div class="ashby-application-form-field-entry" data-field-path="q1"><label class="ashby-application-form-question-title _required_x" for="q1">Have you ever been subject to disciplinary action at work?</label><div class="ashby-application-form-input-yesno"><button class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="yes">Yes</button><button class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="no">No</button><input type="checkbox" name="q1"></div></div>
+  <div class="ashby-application-form-field-entry" data-field-path="q2"><label class="ashby-application-form-question-title" for="q2">Which code editor do you use day to day?</label><input class="ashby-application-form-input-text" id="q2" name="q2" type="text"></div>
+  <div class="ashby-application-form-field-entry" data-field-path="q3"><label class="ashby-application-form-question-title" for="q3">Why do you want to work here?</label><textarea class="ashby-application-form-input-text" id="q3" name="q3"></textarea></div>
+</div>
+</div>
+<div class="ashby-survey-form-container"><div data-field-path="gender"><fieldset class="ashby-application-form-input-radio-group"><label class="ashby-application-form-question-title" for="gender">Gender</label><div><input type="radio" id="g0" name="gender" value="Male"><label for="g0">Male</label></div><div><input type="radio" id="g1" name="gender" value="Female"><label for="g1">Female</label></div><div><input type="radio" id="g2" name="gender" value="Decline to self-identify"><label for="g2">Decline to self-identify</label></div></fieldset></div></div>
+<button id="submit" type="submit">Submit Application</button>
+<pre id="out"></pre>
+<script>
+document.querySelectorAll(".ashby-application-form-input-yesno").forEach((g) =>
+  g.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    g.querySelector("input[type=checkbox]").checked = b.dataset.option === "yes";
+  })));
+</script>
+<!--SCRIPTS-->
+<script>
+window.__submit = { clicks: 0, prevented: [] };
+const SUB = document.querySelector("#submit");
+SUB.addEventListener("click", (e) => { window.__submit.clicks++; window.__submit.prevented.push(e.defaultPrevented); e.preventDefault(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const setText = (el, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value"); d.set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+const fields = () => [...document.querySelectorAll("[data-field-path]")].map((e) => {
+  const lab = e.querySelector("label").textContent.trim();
+  const yn = e.querySelector(".ashby-application-form-input-yesno");
+  const r = e.querySelector("input[type=radio]:checked");
+  const t = e.querySelector("input[type=text], textarea");
+  const v = yn ? ([...yn.querySelectorAll("button[aria-pressed=true]")].map((b) => b.textContent).join(",") || "") : r ? r.value : t ? t.value : "";
+  return lab.slice(0, 60) + " = " + JSON.stringify(v) + " mark=" + (e.dataset.wdaf || e.querySelector("[data-wdaf]")?.dataset.wdaf || "-");
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const after = fields();
+  const logs1 = window.__logs.splice(0);
+  await sleep(500);
+  window.AAF_TEST_TRUSTED_EVENTS = true; // fixtures can't make trusted events
+  try { await (async () => {
+    const no = document.querySelector('[data-field-path=q1] button[data-option=no]'); no.click(); AAF.markUserEdited(no);
+    const why = document.getElementById("q3"); setText(why, "I want to build trading tools with a small team, as I did on the data pipeline at Northwind."); AAF.markUserEdited(why);
+    const g = document.getElementById("g1"); g.click(); AAF.markUserEdited(g);
+  })(); } catch (e) { window.__errors.push("act: " + e.stack); }
+  await sleep(300);
+  SUB.click();
+  await sleep(300);
+  window.dispatchEvent(new Event("pagehide"));
+  await sleep(300);
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats), "TOAST " + JSON.stringify((document.getElementById("aaf-done-toast")?.shadowRoot?.querySelector(".box")?.innerText || "").replace(/\n/g, " | ")),
+    "AI " + JSON.stringify((window.__aiPayload || []).map((q) => q.question)),
+    "DRAFT " + JSON.stringify((window.__draft?.questions || []).map((q) => q.question)),
+    "SUBMIT " + JSON.stringify(window.__submit),
+    ...window.__learnSaves.map((s) => "LEARN_SAVE " + s.via + " " + JSON.stringify(s.entries)),
+    "LEARN_SAVES " + window.__learnSaves.length,
+    ...window.__errors.map((e) => "ERR " + e),
+    ...logs1.map((l) => "LOG " + l),
+    ...window.__logs.map((l) => "LOG after fill: " + l),
+    ...after.map((f) => "FIELD " + f),
+    ...fields().map((f) => "FIELD at submit: " + f),
+    "FIELD check: submit = clicks " + window.__submit.clicks + ", prevented " + window.__submit.prevented.some(Boolean),
+    "FIELD check: saves = " + window.__learnSaves.length + " (" + window.__learnSaves.map((x) => x.via).join(", ") + "), " + window.__learnSaves.reduce((n, x) => n + x.entries.length, 0) + " answers",
+    ...window.__learnSaves.flatMap((x) => x.entries.map((e) => "FIELD learned at " + x.via + ": " + e.q.slice(0, 60) + " = " + JSON.stringify(e.a.slice(0, 40)) + " company=" + (e.company || "-"))),
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>
