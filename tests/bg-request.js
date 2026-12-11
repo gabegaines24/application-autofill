@@ -35,7 +35,9 @@ const chrome = new Proxy({
 // The extension's own files as background.js buildInfo() reads them (chrome.runtime.getURL + fetch): a clone on main.
 const manifest = { version: "9.9.9" };
 let ownFiles = { ".git/HEAD": "ref: refs/heads/main\n", ".git/refs/heads/main": "0123456789abcdef0123456789abcdef01234567\n" };
-chrome.runtime = new Proxy({ getManifest: () => manifest, getURL: (p) => "chrome-extension://test/" + p }, { get: (t, k) => (k in t ? t[k] : any()) });
+chrome.tabs = { query: async () => [] };
+const messageListeners = [];
+chrome.runtime = new Proxy({ getManifest: () => manifest, getURL: (p) => "chrome-extension://test/" + p, onMessage: { addListener: (fn) => messageListeners.push(fn) } }, { get: (t, k) => (k in t ? t[k] : any()) });
 const ctx = {
   chrome, console: { log() {}, warn() {}, error() {} }, setTimeout, clearTimeout, AbortController, URL, TextEncoder,
   fetch: async (url, init) => {
@@ -65,10 +67,55 @@ const calls = {
   "learning classifier (classifyQuestions)": () => ctx.classifyQuestions(["What is your favorite color?"]),
   "setup prefill (prefillAI)": () => ctx.prefillAI({ resumeText: "Test Applicant\nSoftware Engineer Intern, Contoso", linkedinText: "" }),
 };
+async function sendRuntimeMessage(msg) {
+  return new Promise((resolve) => {
+    for (const listener of messageListeners) {
+      if (listener(msg, {}, resolve)) return;
+    }
+    resolve(undefined);
+  });
+}
 
 const BANNED = ["temperature", "top_p", "top_k"];
 (async () => {
   let failed = 0;
+  // The legacy setting is migrated before the worker handles its first fill event.
+  const firstFill = await sendRuntimeMessage({ type: "FILL_TAB", tabId: null });
+  if (firstFill?.error === "No active tab." && store.settings.useAI === false && store.settings.aiConsentVersion === 1) {
+    console.log("ok   first fill migration: inherited AI enabled state reset and consent version persisted");
+  } else {
+    console.log(`FAIL first fill migration: ${JSON.stringify({ firstFill, settings: store.settings })}`);
+    failed++;
+  }
+  // An old key cannot bypass the off setting on any model path.
+  const disabledBefore = bodies.length;
+  for (const [name, fn] of Object.entries(calls)) {
+    try { await fn(); } catch (e) { console.log(`FAIL disabled ${name}: threw ${e.message}`); failed++; }
+  }
+  if (bodies.length === disabledBefore) console.log(`ok   disabled provider gate: ${Object.keys(calls).length} model paths made zero requests with a fake key`);
+  else { console.log(`FAIL disabled provider gate: ${bodies.length - disabledBefore} requests escaped`); failed++; }
+  // A stale or unsupported consent version cannot authorize provider requests.
+  store.settings.useAI = true;
+  store.settings.aiConsentVersion = 0;
+  const invalidConsentBefore = bodies.length;
+  await ctx.askAI({ questions: [{ id: 1, question: "Why this role?" }], context: {} });
+  if (bodies.length === invalidConsentBefore) console.log("ok   invalid consent version: provider request blocked");
+  else { console.log("FAIL invalid consent version: provider request sent"); failed++; }
+  // Deliberate opt-in after migration remains effective.
+  store.settings.aiConsentVersion = 1;
+  store.settings.useAI = true;
+  await chrome.storage.local.set({ settings: store.settings });
+  const optInBefore = bodies.length;
+  await ctx.askAI({ questions: [{ id: 1, question: "Why this role?" }], context: {} });
+  if (bodies.length > optInBefore && store.settings.useAI === true && store.settings.aiConsentVersion === 1) console.log("ok   post-migration opt-in: provider request allowed and consent preserved");
+  else { console.log("FAIL post-migration opt-in: request blocked or consent reset"); failed++; }
+  const profileBeforeNoKey = store.profile;
+  store.profile = { ...profileBeforeNoKey, api: { ...profileBeforeNoKey.api, key: "" } };
+  const noKeyBefore = bodies.length;
+  await ctx.askAI({ questions: [{ id: 1, question: "Why this role?" }], context: {} });
+  if (bodies.length === noKeyBefore) console.log("ok   enabled without key: no provider request");
+  else { console.log("FAIL enabled without key: provider request sent"); failed++; }
+  store.profile = profileBeforeNoKey;
   for (const [name, fn] of Object.entries(calls)) {
     const before = bodies.length;
     try { await fn(); } catch (e) { console.log(`FAIL ${name}: threw ${e.message}`); failed++; continue; }

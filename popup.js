@@ -3,7 +3,12 @@ const status = (t) => ($("status").textContent = t);
 
 (async () => {
   const { settings = {} } = await chrome.storage.local.get("settings");
-  $("useAI").checked = settings.useAI !== false;
+  if (settings.aiConsentVersion == null) {
+    settings.useAI = false;
+    settings.aiConsentVersion = 1;
+    await chrome.storage.local.set({ settings });
+  }
+  $("useAI").checked = !!settings.useAI;
   $("learn").checked = settings.learn !== false;
   $("drafts").checked = settings.drafts !== false;
 })();

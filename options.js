@@ -90,7 +90,7 @@ const DEFAULT_PROFILE = {
   // sync with DEFAULT_DRAFT_MODEL in background.js.
   api: { key: "", model: "claude-haiku-5-5", draftModel: "claude-sonnet-5-5" },
 };
-const DEFAULT_SETTINGS = { useAI: true, learn: true, drafts: true, threshold: 0.75, notifyDone: true, learnNoReview: false, cleanParsedPanels: true };
+const DEFAULT_SETTINGS = { useAI: false, learn: true, drafts: true, threshold: 0.75, notifyDone: true, learnNoReview: false, cleanParsedPanels: true, aiConsentVersion: 1 };
 
 const $ = (s) => document.querySelector(s);
 const getPath = (o, p) => p.split(".").reduce((x, k) => (x == null ? x : x[k]), o);
@@ -406,7 +406,13 @@ async function load() {
       l.generalReview = !!def.generalReview;
     }
   }
-  settings = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
+  const storedSettings = { ...(s.settings || {}) };
+  if (storedSettings.aiConsentVersion == null) {
+    storedSettings.useAI = false;
+    storedSettings.aiConsentVersion = 1;
+    await chrome.storage.local.set({ settings: storedSettings });
+  }
+  settings = { ...DEFAULT_SETTINGS, ...storedSettings };
   learned = s.learned || [];
   learnedDeleted = RULES.pruneDeleted(s.learnedDeleted);
   document.querySelectorAll("[data-k]").forEach((el) => (el.value = getPath(profile, el.dataset.k) ?? ""));
@@ -414,6 +420,7 @@ async function load() {
   if (!$('[data-k="answers.countCurrentIntern"]').value) $('[data-k="answers.countCurrentIntern"]').value = "Yes";
   renderRoleInterests();
   $("#threshold").value = settings.threshold;
+  $("#useAI").checked = !!settings.useAI;
   $("#notifyDone").checked = settings.notifyDone !== false;
   $("#cleanParsedPanels").checked = settings.cleanParsedPanels !== false;
   $("#learnNoReview").checked = !!settings.learnNoReview;
@@ -491,6 +498,7 @@ async function save() {
   profile.education = readList("#education");
   profile.languages = readList("#languages");
   profile.roleInterests = [...document.querySelectorAll("#roleInterests input:checked")].map((el) => el.value);
+  settings.useAI = $("#useAI").checked;
   settings.threshold = Math.min(1, Math.max(0, parseFloat($("#threshold").value) || 0.75));
   settings.notifyDone = $("#notifyDone").checked;
   settings.cleanParsedPanels = $("#cleanParsedPanels").checked;
@@ -559,6 +567,7 @@ $("#addExp").addEventListener("click", () => (addCard($("#experiences"), "#expTp
 $("#addEdu").addEventListener("click", () => (addCard($("#education"), "#eduTpl"), changed()));
 $("#addLang").addEventListener("click", () => (addCard($("#languages"), "#langTpl"), changed()));
 $("#save").addEventListener("click", save);
+$("#useAI").addEventListener("change", changed);
 document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === "s") {
     e.preventDefault();

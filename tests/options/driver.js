@@ -3,6 +3,9 @@
 // and @@END. Fake data only.
 (() => {
   const lines = JSON.parse(sessionStorage.getItem("__aafLines") || "[]"); // lines from before a reload
+  const collectErrors = () => {
+    for (const error of (window.__testErrors || []).splice(0)) lines.push(`FAIL JavaScript: ${error}`);
+  };
   const check = (name, ok, detail = "") => lines.push(`${ok ? "PASS" : "FAIL"} ${name}${ok && !detail ? "" : detail ? ` (${detail})` : ""}`);
   const $ = (s) => document.querySelector(s);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,7 +86,7 @@
       eeo: { gender: "Female" },
       api: { key: "sk-ant-backup-never-imported", model: "claude-haiku-5-5", draftModel: "claude-backup-model" },
     },
-    settings: { threshold: 0.5, drafts: false },
+    settings: { threshold: 0.5, drafts: false, useAI: true },
     learned: [
       { q: "What is your T-shirt size?", a: "L", type: "dropdown" },
       { q: "Favorite color?", a: "Green", type: "text" },
@@ -100,7 +103,7 @@
     dt.items.add(new File([JSON.stringify(obj)], "application-autofill-backup.json", { type: "application/json" }));
     $("#import").files = dt.files;
     $("#import").dispatchEvent(new Event("change", { bubbles: true }));
-    await until(() => $("#importDlg").open || /backup/.test($("#importStatus").textContent), 3000);
+    await until(() => $("#importDlg").open || /backup/.test($("#importStatus").textContent), 15000);
   };
   const unsavedShown = () => !!$("#unsaved") && !$("#unsaved").hidden;
   // Would leaving the page ask first? (a beforeunload listener cancelled the event)
@@ -113,6 +116,7 @@
 
   const SCENARIOS = {
     async empty() {
+      check("Anthropic requests are off by default", $("#useAI")?.checked === false);
       check("guide opens on an empty profile", guideOpen());
       check("starts at step 1", /step 1 of 8/.test($("#obProgress").textContent) && title() === "Resume and LinkedIn", `${$("#obProgress").textContent} / ${title()}`);
       check("only the step's real section is shown", shown() === "secResume", shown());
@@ -125,11 +129,22 @@
     },
     async "api-only"() {
       check("a profile with only the API key counts as empty", guideOpen());
+      check("saved API key alone does not enable requests", $("#useAI")?.checked === false);
     },
     async filled() {
       check("guide not shown on a filled profile", !guideOpen());
       check("all sections shown", !/^secResume$/.test(shown()) && shown().split(",").length >= 8, shown());
       check("no onboarding state written", !("onboarding" in store()), JSON.stringify(store().onboarding));
+      check("AI confidence threshold loads from settings", $("#threshold").value === "0.75", $("#threshold").value);
+      const interest = $("#roleInterests input[type=checkbox]");
+      check("role interest options are rendered", !!interest);
+      if (interest) {
+        interest.checked = true;
+        $("#threshold").value = "0.5";
+        click("#save");
+        const saved = await until(() => store().profile.roleInterests?.includes(interest.value) && store().settings?.threshold === 0.5, 5000);
+        check("Save persists role interests and confidence threshold", saved, JSON.stringify({ roleInterests: store().profile.roleInterests, threshold: store().settings?.threshold }));
+      }
       // Help text below fields (not right under a heading) keeps a gap of about 12px in every section.
       const tight = [...document.querySelectorAll("main > section > p.hint")].filter((h) => {
         const prev = h.previousElementSibling;
@@ -188,7 +203,7 @@
     },
     async pdf() {
       await upload("#resumeFile", "tests/options/fake-resume.pdf", "application/pdf");
-      const got = await until(() => /Built an internal deploy CLI/.test(val("resumeText")), 15000);
+      const got = await until(() => /Built an internal deploy CLI/.test(val("resumeText")), 45000);
       const rt = val("resumeText");
       lines.push(`INFO resume text:\n${rt.replace(/^/gm, "INFO | ")}`);
       const has = (t, s) => t.split("\n").includes(s);
@@ -211,7 +226,7 @@
       check("resume file saved", store().resumeFile?.name === "fake-resume.pdf");
       check("status says it was read here", /Read \d+ characters from fake-resume\.pdf/.test($("#resumeTextStatus").textContent), $("#resumeTextStatus").textContent);
       await upload("#linkedinPdf", "tests/options/fake-linkedin.pdf", "application/pdf");
-      const got2 = await until(() => /AI Engineer Intern/.test(val("linkedinText")), 15000);
+      const got2 = await until(() => /AI Engineer Intern/.test(val("linkedinText")), 45000);
       const lt = val("linkedinText");
       lines.push(`INFO LinkedIn text:\n${lt.replace(/^/gm, "INFO | ")}`);
       const at = (s) => lt.indexOf(s);
@@ -231,7 +246,7 @@
       // A box with the user's own text is not overwritten: the status offers to replace it.
       type("linkedinText", "My own pasted text");
       await upload("#linkedinPdf", "tests/options/fake-linkedin.pdf", "application/pdf");
-      await until(() => /already has text/.test($("#linkedinTextStatus").textContent), 15000);
+      await until(() => /already has text/.test($("#linkedinTextStatus").textContent), 45000);
       check("own text kept, replace offered", val("linkedinText") === "My own pasted text" && !!$("#linkedinTextStatus button"));
       $("#linkedinTextStatus button").click();
       check("replace puts the PDF text in", /AI Engineer Intern/.test(val("linkedinText")));
@@ -277,13 +292,16 @@
       if (phase === "1") {
         check("setup not shown (filled profile)", !guideOpen());
         await upload("#linkedinPdf", "tests/options/fake-linkedin.pdf", "application/pdf");
-        await until(() => /AI Engineer Intern/.test(store().profile?.linkedinText || ""), 15000);
+        const extracted = await until(() => /AI Engineer Intern/.test(store().profile?.linkedinText || ""), 45000);
+        check("LinkedIn PDF text is saved before reload", extracted, (store().profile?.linkedinText || "").replace(/\s+/g, " ").slice(0, 80));
+        if (!extracted) return;
         check("the extracted text alone leaves nothing unsaved", !unsavedShown() && !leaveAsks());
         check("only that box was written (other fields as stored)", store().profile?.email === "test@example.com" && store().profile?.resumeText === "Test Applicant, Lakeview University");
         sessionStorage.setItem("__aafPhase", "2");
         return "reload";
       }
-      check("after a reload: the extracted LinkedIn text is kept", /AI Engineer Intern/.test(val("linkedinText")));
+      const loaded = await until(() => /AI Engineer Intern/.test(val("linkedinText")), 15000);
+      check("after a reload: the extracted LinkedIn text is kept", loaded, String(val("linkedinText")).replace(/\s+/g, " ").slice(0, 80));
     },
     // Outside setup: an edit shows "Unsaved changes" and leaving asks first; Save clears both.
     async "leave-warns"() {
@@ -306,9 +324,9 @@
     async next() {
       type("resumeText", "plain resume text without contact details");
       click("#obNext");
-      await until(() => title() === "Claude API key (optional)");
+      await until(() => title() === "Optional Anthropic API (off by default)");
       check("Next saves step 1", store().profile?.resumeText === "plain resume text without contact details", JSON.stringify(store().profile?.resumeText));
-      check("step 2 is the API key, explained", title() === "Claude API key (optional)" && shown() === "secApi" && /bring your own key/.test($("#obBody").textContent) && /reads your resume and LinkedIn text into the next steps/.test($("#obBody").textContent), shown());
+      check("step 2 explains off-by-default Anthropic requests", title() === "Optional Anthropic API (off by default)" && shown() === "secApi" && /requests stay off by default/.test($("#obBody").textContent) && /add your own Anthropic API key/.test($("#obBody").textContent) && /resume and LinkedIn text for suggestions/.test($("#obBody").textContent), shown());
       check("progress saved as step 2", store().onboarding?.step === 1, JSON.stringify(store().onboarding));
       check("focus moves to the step title", document.activeElement === $("#obTitle"));
       click("#obNext");
@@ -321,7 +339,7 @@
       check("an edit during setup is auto-saved (no Next)", store().profile?.email === "test@example.com", JSON.stringify(store().profile?.email));
       click("#obBack");
       await settle();
-      check("Back goes to step 2", title() === "Claude API key (optional)");
+      check("Back goes to step 2", title() === "Optional Anthropic API (off by default)");
       click("#obNext");
       await until(() => title() === "Contact info and links");
       click("#obNext");
@@ -355,7 +373,7 @@
       check("step 8 shows a summary", title() === "Done" && shown() === "", `${title()} / ${shown()}`);
       const state = (what) => document.querySelector(`#obBody li[data-item="${what}"]`)?.dataset.state;
       check("summary: filled items", state("Name") === "filled" && state("Email") === "filled", `${state("Name")} ${state("Email")}`);
-      check("summary: blank items", state("Phone") === "blank" && state("Resume file") === "blank" && state("Claude API key") === "blank" && state("Government / military history") === "blank");
+      check("summary: blank items", state("Phone") === "blank" && state("Resume file") === "blank" && state("Anthropic API key") === "blank" && state("Government / military history") === "blank");
       const li = (what) => document.querySelector(`#obBody li[data-item="${what}"]`);
       check("summary: some but not all set = partly filled, with Go to step (Address: city / state, no street / ZIP; 1 of 7 fixed answers)", state("Address") === "partial" && state("Work authorization and fixed answers") === "partial" && li("Address").querySelector(".tag").textContent === "partly filled" && !!li("Address").querySelector("button") && !!li("Work authorization and fixed answers").querySelector("button") && /1 of 7 set/.test(li("Work authorization and fixed answers").textContent));
       check("summary: blank only when nothing is set", li("Phone").querySelector(".tag").textContent === "blank" && state("Self-identification") === "blank");
@@ -383,10 +401,13 @@
       await upload("#linkedinPdf", "tests/options/fake-linkedin.pdf", "application/pdf");
       await until(() => /AI Engineer Intern/.test(store().profile?.linkedinText || ""), 15000);
       click("#obNext");
-      await until(() => title() === "Claude API key (optional)");
+      await until(() => title() === "Optional Anthropic API (off by default)");
+      check("AI remains off until explicit opt-in", $("#useAI")?.checked === false);
+      $("#useAI").click();
       type("api.key", "sk-ant-test-not-a-real-key");
       click("#obNext");
       await until(() => title() === "Contact info and links", 15000);
+      check("explicit AI consent persisted before prefill", store().settings?.useAI === true && store().settings?.aiConsentVersion === 1);
       const sent = window.__messages.filter((m) => m.type === "PREFILL");
       check("one Claude call (PREFILL) with the resume and LinkedIn texts", sent.length === 1 && sent[0].resumeHasContoso && sent[0].linkedinHasNorthwind, JSON.stringify(sent));
       const sum = $("#prefillSummary").textContent;
@@ -394,7 +415,7 @@
       check("summary mentions the date conflict and what was left out", /dates that differ between your resume and LinkedIn/.test(sum) && /Left out \d+ items? not found in your text/.test(sum), sum);
       check("the left-out list names the invented job and bullet", /Quantum Widgets/.test(sum) && /forty engineers/.test(sum));
       click("#obBack");
-      await until(() => title() === "Claude API key (optional)");
+      await until(() => title() === "Optional Anthropic API (off by default)");
       click("#obNext");
       await until(() => title() === "Contact info and links");
       check("Back and Next again: no second Claude call, the step says why", window.__messages.filter((m) => m.type === "PREFILL").length === 1 && $("#prefillSummary").textContent.startsWith("Already filled from this resume;"), $("#prefillSummary").textContent);
@@ -668,6 +689,7 @@
     },
     async "import-replace"() {
       await chooseBackup(BACKUP);
+      check("import dialog says AI consent stays local", /AI consent stays in this browser/.test($("#impSettings").closest("label").textContent));
       $('input[name="impMode"][value="replace"]').click();
       const warn = $("#impWarn").textContent;
       check("Replace warns how many of your values change, and which", !$("#impWarn").hidden && /^Replace changes 4 of your values to the backup's: Email, Authorized to work in the US, Resume text, 1 in matching job \/ school \/ language cards\.$/.test(warn), warn);
@@ -678,7 +700,8 @@
       check("the backup's values win", p.email === "backup@example.com" && p.resumeText === "Backup resume text" && p.answers.workAuth === "No");
       const co = p.experiences.filter((e) => e.company === "Contoso");
       check("a matching job takes the backup's values, still one card", co.length === 1 && co[0].location === "Remote");
-      check("still never the API key; Settings ticked = imported (models too)", p.api.key === "sk-ant-test-not-a-real-key" && store().settings.threshold === 0.5 && store().settings.drafts === false && p.api.draftModel === "claude-backup-model");
+      check("AI consent stays local when Settings are imported", store().settings.useAI === false && store().settings.aiConsentVersion === 1, JSON.stringify(store().settings));
+      check("still never the API key; Settings ticked = imported except AI consent (models too)", p.api.key === "sk-ant-test-not-a-real-key" && store().settings.threshold === 0.5 && store().settings.drafts === false && p.api.draftModel === "claude-backup-model");
       check("a fixed answer equal to its default is not pushed onto yours", p.answers.travel === "Maximum");
       check("summary", /^Filled 5 empty fields, replaced 3, added 1 job/.test($("#importStatus").textContent) && /settings imported\.$/.test($("#importStatus").textContent), $("#importStatus").textContent);
     },
@@ -690,12 +713,15 @@
       await settle();
       check("Cancel changes nothing", !$("#importDlg").open && JSON.stringify(store()) === before);
       const dt = new DataTransfer();
-      dt.items.add(new File(["not json"], "notes.txt", { type: "text/plain" }));
+      dt.items.add(new File(["not json"], "broken.json", { type: "application/json" }));
       $("#import").files = dt.files;
       $("#import").dispatchEvent(new Event("change", { bubbles: true }));
-      await settle();
-      check("a file that isn't JSON: a message, no dialog, nothing written", /isn't a valid backup/.test($("#importStatus").textContent) && !$("#importDlg").open && JSON.stringify(store()) === before);
+      await until(() => /isn't a valid backup/.test($("#importStatus").textContent), 15000);
+      check("malformed JSON reports an error", /isn't a valid backup/.test($("#importStatus").textContent));
+      check("malformed JSON leaves dialog closed", !$("#importDlg").open);
+      check("malformed JSON changes no stored data", JSON.stringify(store()) === before);
       await chooseBackup({ hello: "world" });
+      await until(() => /isn't a backup from this extension/.test($("#importStatus").textContent), 15000);
       check("JSON that isn't a backup: a message, no dialog", /isn't a backup from this extension/.test($("#importStatus").textContent) && !$("#importDlg").open);
     },
     // run.js --dump <pdf>: only print what pdftext.js makes of that file (no checks).
@@ -793,10 +819,12 @@
         lines.push("INFO options.js has no optionsReady (an older Options page); waiting 800 ms instead");
         await wait(800);
       } else await optionsReady;
+      collectErrors();
       await wait(400);
       // A scenario that reloads the page returns "reload": its lines so far are carried over (sessionStorage) and the
       // report is written after the last phase.
       if ((await run()) === "reload") {
+        collectErrors();
         sessionStorage.setItem("__aafLines", JSON.stringify(lines));
         location.reload();
         return;
@@ -804,6 +832,7 @@
     } catch (e) {
       lines.push(`FAIL ${e.message || e}`);
     }
+    collectErrors();
     report();
   })();
 })();

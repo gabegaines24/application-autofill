@@ -1,5 +1,29 @@
 // Handles Claude API calls for application questions the content script can't answer from rules.
 
+const AI_CONSENT_VERSION = 1;
+let aiConsentMigration;
+function migrateAiConsent() {
+  if (!aiConsentMigration) {
+    aiConsentMigration = (async () => {
+      const { settings = {} } = await chrome.storage.local.get("settings");
+      if (settings.aiConsentVersion == null) {
+        settings.useAI = false;
+        settings.aiConsentVersion = AI_CONSENT_VERSION;
+        await chrome.storage.local.set({ settings });
+      }
+    })();
+  }
+  return aiConsentMigration;
+}
+
+async function aiRequestGate() {
+  await migrateAiConsent();
+  const { settings = {}, profile = {} } = await chrome.storage.local.get(["settings", "profile"]);
+  if (settings.aiConsentVersion !== AI_CONSENT_VERSION || settings.useAI !== true) return { error: "Anthropic requests are turned off." };
+  if (!profile.api?.key) return { error: "No Anthropic API key set (open the extension options)." };
+  return { key: profile.api.key };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // An unthrottled timer for content scripts in hidden tabs (shared/core.js delay()): this worker's
   // timers don't depend on the tab's visibility, and the answer reaches the tab as a message.
@@ -72,7 +96,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // A fill's progress: marks the tab as running (the popup, Alt+Shift+F), and a child frame's is shown in the
   // TOP frame like the toast: through our content script there, else by injecting exactly the panel function.
   if (msg?.type === "FILL_PROGRESS" && sender.tab) {
-    fillProgress(msg.data || {}, sender).then(sendResponse, () => sendResponse({ shown: false }));
+    migrateAiConsent().then(() => fillProgress(msg.data || {}, sender)).then(sendResponse, () => sendResponse({ shown: false }));
     return true;
   }
   if (msg?.type === "FILL_TAB") {
@@ -206,6 +230,7 @@ async function fillProgress(data, sender) {
 }
 
 async function fillTab(tabId) {
+  await migrateAiConsent();
   if (tabId == null) {
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = active?.id;
@@ -416,6 +441,7 @@ Respond with ONLY a JSON array, no other text:
 [{"id": <number>, "answer": <string or null>, "confidence": <number>}]` + PAGE_DATA_RULE;
 
 async function askAI({ questions, context, signal }) {
+  await migrateAiConsent();
   const { profile } = await chrome.storage.local.get("profile");
   const user =
     `CANDIDATE PROFILE:\n${summarize(profile || {})}\n\n` +
@@ -466,6 +492,7 @@ Respond with ONLY a JSON array, no other text. When answer is null, say why in "
 
 const DEFAULT_DRAFT_MODEL = "claude-sonnet-5-5";
 async function draftAI({ questions, job, context, used, signal }) {
+  await migrateAiConsent();
   const { profile } = await chrome.storage.local.get("profile");
   const p = profile || {};
   const linkedin = String(p.linkedinText || "").slice(0, 12000);
@@ -591,6 +618,7 @@ Rules:
 Respond with ONLY a JSON array, no other text. In "project", name the project or experience the note mainly uses (null when none):
 [{"id": 0, "answer": <string or null>, "reason": <string or null>, "project": <string or null>}]` + PAGE_DATA_RULE;
 async function ycNoteAI({ founder, company, job, signal }) {
+  await migrateAiConsent();
   const { profile } = await chrome.storage.local.get("profile");
   const p = profile || {};
   const linkedin = String(p.linkedinText || "").slice(0, 12000);
@@ -635,6 +663,7 @@ Respond with ONLY a JSON array holding one object, no other text:
 [{"id": 0, "answer": {"resume": SOURCE, "linkedin": SOURCE}}]
 SOURCE = {"experience": [{"company": string, "title": string, "location": string|null, "start": {"month": number|null, "year": number|null}|null, "end": {"month": number|null, "year": number|null}|null, "current": boolean, "bullets": [string]}], "education": [{"school": string, "degree": string|null, "field": string|null, "start": {"month": number|null, "year": number|null}|null, "end": {"month": number|null, "year": number|null}|null, "inProgress": boolean}], "languages": [{"name": string, "proficiency": string|null}], "certifications": [string]}`;
 async function prefillAI({ resumeText, linkedinText, signal }) {
+  await migrateAiConsent();
   const { profile, settings } = await chrome.storage.local.get(["profile", "settings"]);
   if (settings?.useAI === false) return { error: "Claude is turned off (toolbar popup)." };
   const p = profile || {};
@@ -656,18 +685,18 @@ function requestBody(model, max_tokens, system, messages) {
   return { model, max_tokens, system, messages };
 }
 async function callClaude(profile, system, user, maxTokens, modelOverride, signal) {
-  const key = profile?.api?.key;
-  if (!key) return { error: "No Claude API key set (open the extension options)." };
-  const model = modelOverride || profile.api.model || "claude-haiku-5-5";
+  const model = modelOverride || profile?.api?.model || "claude-haiku-5-5";
   const send = async (messages, tokens = maxTokens) => {
     if (signal?.aborted) return { error: "stopped" };
+    const gate = await aiRequestGate();
+    if (gate.error) return gate;
     let r;
     try {
       r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-api-key": key,
+        "x-api-key": gate.key,
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
       },
@@ -748,6 +777,7 @@ MEANING is the answer, already decided (yes, no, none, or na = not applicable). 
 Respond with ONLY a JSON array, no other text:
 [{"id": <option id or null>}]` + PAGE_DATA_RULE;
 async function mapMeaningAI({ question, meaning, detail, options, signal }) {
+  await migrateAiConsent();
   const { profile, settings } = await chrome.storage.local.get(["profile", "settings"]);
   if (settings?.useAI === false) return { error: "Claude is turned off" };
   if (!profile?.api?.key) return { error: "no Claude API key" };
@@ -785,6 +815,7 @@ Respond with ONLY a JSON array, no other text:
 [{"id": <number>, "answer": "Yes" or null, "source": <string or null>, "quote": <string or null>, "reason": <string or null>}]` + PAGE_DATA_RULE;
 
 async function experienceCheck({ questions, signal }) {
+  await migrateAiConsent();
   const { profile } = await chrome.storage.local.get("profile");
   const p = profile || {};
   const user =
@@ -808,6 +839,7 @@ Respond with ONLY a JSON array, no other text:
 // "open-ended" on the next): every answer cached (no temperature: current models reject it) per site + field type + question text (chrome.storage
 // `askClassCache`, the newest 2000), so the same question is never classified twice. `cached` counts the cache hits.
 async function classifyAsk({ questions, site, signal }) {
+  await migrateAiConsent();
   const { profile, settings, askClassCache = {} } = await chrome.storage.local.get(["profile", "settings", "askClassCache"]);
   if (settings?.useAI === false) return { error: "Claude is turned off" };
   if (!profile?.api?.key) return { error: "no Claude API key" };
@@ -840,6 +872,7 @@ async function classifyAsk({ questions, site, signal }) {
 }
 
 async function mapPrefs({ question, options, prefs, signal }) {
+  await migrateAiConsent();
   const { profile, settings } = await chrome.storage.local.get(["profile", "settings"]);
   if (settings?.useAI === false) return { error: "Claude is turned off" };
   if (!profile?.api?.key) return { error: "no Claude API key" };
@@ -864,6 +897,7 @@ Meanings: availability = start dates, when the candidate can begin / join, notic
 Respond with ONLY a JSON array, no other text:
 [{"id": <number>, "category": "<name>"}]` + PAGE_DATA_RULE;
 async function classifyQuestions(questions) {
+  await migrateAiConsent();
   const { profile, settings, learnClassCache = {} } = await chrome.storage.local.get(["profile", "settings", "learnClassCache"]);
   if (settings?.useAI === false) return { error: "Claude is turned off" };
   if (!profile?.api?.key) return { error: "no Claude API key" };

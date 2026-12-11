@@ -31,7 +31,7 @@
   .help{display:block;font-size:12px;font-weight:400;color:var(--mut);margin:-2px 0 2px}
   .check .help{margin:2px 0 0}
   .count{font-size:11px;color:var(--mut);margin:-10px 0 0;text-align:right}
-  /* Sub-cards inside a section (Resume / LinkedIn / For Claude): 24px apart, 16px inside. */
+  /* Sub-cards inside a section (Resume / LinkedIn / For Anthropic): 24px apart, 16px inside. */
   .subcard{border:1px solid var(--b);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:16px}
   .subcard, .after-cards{margin-top:24px}
   h2 + .subcard{margin-top:4px}
@@ -136,7 +136,8 @@
       <span class="hint" id="runSetupHint" style="margin:0">Your answers are kept. To start over, use Clear fields.</span>
     </span>
   </div>
-  <p class="hint" style="margin:0">Everything stays in this browser. When Claude is on, the question text and the materials you add here (profile summary, resume text, LinkedIn text, notes) are sent to Anthropic with your key. Self-identification answers never are.</p>
+  <p class="hint" style="margin:0">Your profile stays in this browser unless you enable optional Anthropic API requests below and set an API key. ChatGPT is manual: use your ChatGPT subscription separately, review drafts, then paste approved answers here; the extension has no ChatGPT or OpenAI API integration. A ChatGPT subscription does not cover API usage.</p>
+  <p class="hint" style="margin:0">The saved resume file can be uploaded to supported application portals during autofill; iCIMS upload remains manual. Final application submission always stays manual.</p>
 
   <!-- Setup guide (onboarding.js). Filled in per step; the step's real sections below stay visible, the rest are hidden. -->
   <div id="ob" class="ob" role="region" aria-labelledby="obTitle" hidden>
@@ -188,11 +189,11 @@
     <div class="subcard" id="cardResume">
       <h3>Resume</h3>
       <div class="row">
-        <label class="check" style="font-weight:400">Resume file (uploaded to applications) <input type="file" id="resumeFile" accept=".pdf,.doc,.docx"></label>
+        <label class="check" style="font-weight:400">Resume file (uploaded during autofill on supported portals; iCIMS requires manual upload) <input type="file" id="resumeFile" accept=".pdf,.doc,.docx"></label>
         <span id="resumeName" class="hint" style="margin:0"></span>
       </div>
       <p id="resumeTextStatus" class="status" role="status" style="margin:0"></p>
-      <label class="full">Resume text<span class="help">Paste it, or upload a PDF resume above and it's read here, in this browser. Claude reads this for application questions.</span>
+      <label class="full">Resume text<span class="help">Paste it, or upload a PDF resume above and it's read here, in this browser. The optional Anthropic API may use this for application questions when enabled.</span>
         <textarea data-k="resumeText"></textarea>
       </label>
       <p class="count" data-count="resumeText" aria-hidden="true"></p>
@@ -216,8 +217,8 @@
       <div id="prefillStatus" class="status" role="status" style="margin:0"></div>
     </div>
     <div class="subcard" id="cardClaude">
-      <h3>For Claude</h3>
-      <label class="full">Extra notes for Claude<span class="help">Optional: interests, availability facts, anything you want it to know.</span>
+      <h3>Optional Anthropic API</h3>
+      <label class="full">Extra notes for Anthropic<span class="help">Optional: interests, availability facts, anything you want the Anthropic model to know. Sent only when Anthropic requests are enabled.</span>
         <textarea data-k="extraNotes"></textarea>
       </label>
       <p class="count" data-count="extraNotes" aria-hidden="true"></p>
@@ -237,7 +238,7 @@
 
   <section>
     <h2>Role interests</h2>
-    <p class="hint">Areas you want to work in. "What type of engineering role are you interested in?" / "Which teams interest you?" check (or pick) the options that mean one of these, outlined blue: a built-in list of wordings first ("Infra" and "Platform" are Infrastructure/Platform, "Applied AI" is AI/ML), then Claude (Haiku) maps any option the list doesn't know, only onto the areas checked here. Nothing checked = those questions are left for you. Never learned.</p>
+    <p class="hint">Areas you want to work in. "What type of engineering role are you interested in?" / "Which teams interest you?" check (or pick) the options that mean one of these, outlined blue: a built-in list of wordings first ("Infra" and "Platform" are Infrastructure/Platform, "Applied AI" is AI/ML), then the optional Anthropic model maps any option the list doesn't know, only onto the areas checked here. Nothing checked = those questions are left for you. Never learned.</p>
     <div id="roleInterests" class="grid"></div>
   </section>
 
@@ -285,9 +286,9 @@
       <label>Additional office preference<span class="help">2nd / 3rd location preference questions, e.g. "I do not have flexibility to consider another office location". Blank = left for you.</span><input data-k="answers.extraOfficePref"></label>
       <label>Employment type preference<span class="help">"Full-time / Internship / Contract" questions, blue. Blank = left for you.</span><select data-k="answers.employmentType"><option></option><option>Full-time</option><option>Internship</option><option>Contract</option><option>Open to both</option></select></label>
       <label>Notice period for current employer<span class="help">E.g. "2 weeks"; filled in notice-period questions, blue. Blank = left for you.</span><input data-k="answers.noticePeriod"></label>
-      <label>Preferred interview language<span class="help">E.g. "Python", for "What is your preferred programming language for interviews?", blue. Blank = left for you, never Claude.</span><input data-k="answers.interviewLanguage"></label>
-      <label>Securities licenses / registrations<span class="help">Default "None", or list them, e.g. "SIE, Series 7, Series 63". FINRA registered, SIE and Series exam questions: No when none, else from the list; text boxes get the list; blue, never Claude.</span><input data-k="answers.securitiesLicenses"></label>
-      <label>Restrictive agreements (NDA, non-compete, non-solicit)<span class="help">"None", or what you are subject to (e.g. "NDA with Examplecorp, ends 2026"). Questions about non-disclosure / confidentiality / restrictive agreements get the reply they ask for ("N/A") when None, else your text. Blank = left for you, never Claude.</span><input data-k="answers.restrictiveAgreements"></label>
+      <label>Preferred interview language<span class="help">E.g. "Python", for "What is your preferred programming language for interviews?", blue. Blank = left for you, never sent to Anthropic.</span><input data-k="answers.interviewLanguage"></label>
+      <label>Securities licenses / registrations<span class="help">Default "None", or list them, e.g. "SIE, Series 7, Series 63". FINRA registered, SIE and Series exam questions: No when none, else from the list; text boxes get the list; blue, never sent to Anthropic.</span><input data-k="answers.securitiesLicenses"></label>
+      <label>Restrictive agreements (NDA, non-compete, non-solicit)<span class="help">"None", or what you are subject to (e.g. "NDA with Examplecorp, ends 2026"). Questions about non-disclosure / confidentiality / restrictive agreements get the reply they ask for ("N/A") when None, else your text. Blank = left for you, never sent to Anthropic.</span><input data-k="answers.restrictiveAgreements"></label>
       <label>Companies I've worked for<span class="help">Answers "previously worked here?" Yes for these.</span><input data-k="answers.previousEmployers"></label>
       <label class="full">Office attendance locations<span class="help">Job locations you can come into the office for, |-separated. "Are you able to come into the office N days per week?" / "work on-site / hybrid" = Yes when the job's location is one of these; otherwise it's left for you.</span><input data-k="answers.officeMetro"></label>
     </div>
@@ -295,7 +296,7 @@
 
   <section id="secGov" data-step="answers">
     <h2>Government / military history</h2>
-    <p class="hint">Factual history questions ("Have you ever been employed by the U.S. Government?", "Have you ever served in the armed forces?", "Are you a military spouse?"). Filled blue, never sent to Claude. Blank = left for you. Statements to agree to and signatures are always left for you.</p>
+    <p class="hint">Factual history questions ("Have you ever been employed by the U.S. Government?", "Have you ever served in the armed forces?", "Are you a military spouse?"). Filled blue, never sent to Anthropic. Blank = left for you. Statements to agree to and signatures are always left for you.</p>
     <div class="grid">
       <label>Ever employed by a US government agency<span class="help">Federal, state or local.</span><select data-k="answers.govEmployee"><option></option><option>Yes</option><option>No</option></select></label>
       <label>Ever served in the US Armed Forces<span class="help">Including the Guard / Reserves.</span><select data-k="answers.armedForces"><option></option><option>Yes</option><option>No</option></select></label>
@@ -346,9 +347,10 @@
   </section>
 
   <section id="secApi" data-step="api">
-    <h2>Claude API</h2>
+    <h2>Optional Anthropic API</h2>
     <div class="grid">
-      <label class="full">API key<input data-k="api.key" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <label class="check full"><input type="checkbox" id="useAI"> <span>Enable optional Anthropic API requests<span class="help">When enabled and saved with an API key, eligible job questions and relevant profile/resume text may be sent to Anthropic. Anthropic never receives the resume file or excluded sensitive questions. A saved key alone never enables requests.</span></span></label>
+      <label class="full">Anthropic API key<input data-k="api.key" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <label>Model<span class="help">Regular questions.</span><input data-k="api.model"></label>
       <label>Draft model<span class="help">Open-ended answers in draft mode.</span><input data-k="api.draftModel"></label>
       <label>Min confidence to auto-fill (0–1)<input id="threshold" type="number" min="0" max="1" step="0.05"></label>
@@ -395,7 +397,7 @@
   <div class="opts">
     <label class="check"><input type="checkbox" id="impProfile"> <span><b>Profile fields</b>: <span id="impProfileCount"></span></span></label>
     <label class="check"><input type="checkbox" id="impMaterials"> <span><b>Materials</b>: <span id="impMaterialsCount"></span></span></label>
-    <label class="check"><input type="checkbox" id="impSettings"> <span><b>Settings</b> (toggles, threshold, models): <span id="impSettingsCount"></span></span></label>
+    <label class="check"><input type="checkbox" id="impSettings"> <span><b>Settings</b> (toggles, threshold, models; AI consent stays in this browser): <span id="impSettingsCount"></span></span></label>
     <label class="check"><input type="checkbox" id="impLearned"> <span><b>Learned answers</b>: <span id="impLearnedCount"></span> (yours win; never one you deleted or one that is never learned)</span></label>
   </div>
   <fieldset class="opts" style="border:0;padding:0">

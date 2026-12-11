@@ -11,19 +11,19 @@
       id: "materials",
       title: "Resume and LinkedIn",
       text: [
-        "Choose the resume file applications should get (PDF, DOC or DOCX). If it's a PDF, its text is read right here, in this browser, into Resume text.",
-        "Then, on your LinkedIn profile, choose More > Save to PDF and upload that PDF below: its text goes into LinkedIn profile text. Only the text is kept, never the LinkedIn file.",
-        "Nothing is uploaded anywhere. Check the text and fix anything that came out wrong. During setup, everything you enter is saved as you go.",
+        "Choose the resume file applications should get (PDF, DOC or DOCX). During autofill, supported portals can receive this file; iCIMS requires you to upload it manually. Any final application submission stays manual.",
+        "If it's a PDF, its text is read right here, in this browser, into Resume text. On LinkedIn, choose More > Save to PDF and upload that PDF below: its text goes into LinkedIn profile text. Only the text is kept, never the LinkedIn file.",
+        "The resume file is not uploaded to an application during setup. If you enable Anthropic requests, resume text may be sent for suggestions as described next. Check the text and fix anything that came out wrong.",
       ],
     },
     {
       id: "api",
-      title: "Claude API key (optional)",
+      title: "Optional Anthropic API (off by default)",
       text: [
-        "Optional. With a key, Claude reads your resume and LinkedIn text into the next steps (work history, education, languages) as suggestions for you to accept, and later answers application questions no built-in rule answers and drafts open-ended answers for you to review.",
-        "It uses your own Anthropic API key (bring your own key, from console.anthropic.com), so requests are billed to your Anthropic account. Requests go straight from this browser to api.anthropic.com; there is no other server.",
-        "What a request can contain: your resume and LinkedIn text (for these suggestions and for drafts), the unanswered questions and their options, the job description, a summary of your profile and your notes. Never sent: self-identification answers, attestations, pay, passwords and other sensitive fields, and the resume file itself.",
-        "Without a key everything else still works: your contact details, links and skills are still suggested from the text, and you fill in the rest.",
+        "Optional Anthropic API requests stay off by default. If you enable them and add your own Anthropic API key, Anthropic can read resume and LinkedIn text for suggestions, and later answer selected application questions or draft open-ended answers for your review.",
+        "Requests go straight from this browser to api.anthropic.com and are billed to your Anthropic account. ChatGPT is a separate manual workflow: use your ChatGPT subscription outside this extension, review drafts, then paste approved answers into your profile. The extension has no ChatGPT or OpenAI API integration, and ChatGPT subscription does not cover API usage.",
+        "A request can contain resume and LinkedIn text, unanswered questions and options, the job description, a profile summary, and your notes. Self-identification answers, attestations, pay, passwords and other sensitive fields are not sent. The resume file itself is not sent to Anthropic.",
+        "Without an Anthropic key, your contact details, links and skills are still suggested from resume text, and your other profile rules work.",
       ],
     },    {
       id: "contact",
@@ -55,7 +55,7 @@
       id: "eeo",
       title: "Self-identification (optional)",
       text: [
-        "Optional. Gender, race, veteran, disability and similar questions are filled only from these settings, and are never sent to Claude.",
+        "Optional. Gender, race, veteran, disability and similar questions are filled only from these settings, and are never sent to Anthropic.",
         "Leaving them blank is fine: those questions are then left for you. Use Skip step if you'd rather not.",
       ],
     },
@@ -121,7 +121,7 @@
       ["Work authorization and fixed answers", st(count(a, fixed), fixed.length), `${count(a, fixed)} of ${fixed.length} set`, ix("answers")],
       ["Government / military history", st(count(a, gov), gov.length), `${count(a, gov)} of ${gov.length} set`, ix("answers")],
       ["Self-identification", st(count(e, eeo), eeo.length), `${count(e, eeo)} of ${eeo.length} set`, ix("eeo"), true],
-      ["Claude API key", b(has(p.api?.key)), "", ix("api"), true],
+      ["Anthropic API key", b(has(p.api?.key)), "", ix("api"), true],
     ];
   }
 

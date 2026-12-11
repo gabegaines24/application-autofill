@@ -8,7 +8,7 @@
 
   // -------------------------------------------------------------- learning
   // Live state, read by every file through AAF.state (loadState replaces the values in place).
-  const state = { profile: {}, settings: { useAI: true, learn: true, drafts: true, threshold: 0.75 } };
+  const state = { profile: {}, settings: { useAI: false, learn: true, drafts: true, threshold: 0.75 } };
   async function loadState() {
     if (!AAF.alive()) return;
     const s = await chrome.storage.local.get(["profile", "settings"]);
@@ -192,6 +192,7 @@
   let classifyTimer = null;
   let classifierDown = "";
   function classifyQueued(q) {
+    if (!state.settings.useAI || !state.profile?.api?.key) return Promise.resolve("");
     return new Promise((resolve) => {
       classifyWait.push({ q, resolve });
       clearTimeout(classifyTimer);
