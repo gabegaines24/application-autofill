@@ -58,11 +58,12 @@ function serve(req, res) {
 const decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
 function runEdge(url, profileDir) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const p = spawn(edge, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profileDir}`, "--virtual-time-budget=180000", "--dump-dom", url]);
     let out = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", () => {});
+    p.on("error", reject);
     p.on("close", () => resolve(out));
   });
 }
@@ -105,4 +106,7 @@ function runEdge(url, profileDir) {
   }
   console.log(fail ? `Options-page tests: ${fail} failed, ${pass} passed` : `Options-page tests: all ${pass} passed`);
   process.exit(fail ? 1 : 0);
-})();
+})().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
