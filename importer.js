@@ -3,7 +3,7 @@
 // and a checkbox per part:
 //   - Profile fields: contact, work history, education, languages, skills, fixed answers, self-ID (with counts).
 //   - Materials: resume text, LinkedIn text, extra notes, projects to highlight.
-//   - Settings: the toggles, the threshold, the model names (never the API key).
+//   - Settings: toggles, threshold, models (never the API key); AI consent stays local and is never imported.
 //   - Learned answers: approved / pending / recently deleted.
 // Profile fields and materials: "Only fill empty fields" (default; a value equal to the built-in default counts as
 // empty) or "Replace" (the backup's values win; the dialog says how many of your values that changes). Jobs / schools /
@@ -13,7 +13,7 @@
 // (logged). The API key is never imported. Afterwards: a summary ("Filled 12 empty fields, added 2 jobs, ...").
 (() => {
   const MATERIALS = ["resumeText", "linkedinText", "extraNotes", "projectsHighlight"];
-  const SETTINGS = ["useAI", "learn", "drafts", "threshold", "notifyDone", "learnNoReview", "cleanParsedPanels"];
+  const SETTINGS = ["learn", "drafts", "threshold", "notifyDone", "learnNoReview", "cleanParsedPanels"];
   const MODELS = ["api.model", "api.draftModel"];
   // Values Options fills in on load when blank: they count as empty (not set by you).
   const LOAD_DEFAULTS = { "answers.securitiesLicenses": "None", "answers.countCurrentIntern": "Yes" };

@@ -77,7 +77,11 @@
     "autofill-outside": { profile: structuredClone(FILLED), resumeFile: RESUME },
     "autofill-setup": { onboarding: { step: 2 } },
     "import-empty": full(),
-    "import-replace": full(),
+    "import-replace": (() => {
+      const seed = full();
+      seed.settings.useAI = false;
+      return seed;
+    })(),
     "import-cancel": full(),
     "prefill-setup": {},
     "prefill-nokey": {},

@@ -86,7 +86,7 @@
       eeo: { gender: "Female" },
       api: { key: "sk-ant-backup-never-imported", model: "claude-haiku-5-5", draftModel: "claude-backup-model" },
     },
-    settings: { threshold: 0.5, drafts: false },
+    settings: { threshold: 0.5, drafts: false, useAI: true },
     learned: [
       { q: "What is your T-shirt size?", a: "L", type: "dropdown" },
       { q: "Favorite color?", a: "Green", type: "text" },
@@ -689,6 +689,7 @@
     },
     async "import-replace"() {
       await chooseBackup(BACKUP);
+      check("import dialog says AI consent stays local", /AI consent stays in this browser/.test($("#impSettings").closest("label").textContent));
       $('input[name="impMode"][value="replace"]').click();
       const warn = $("#impWarn").textContent;
       check("Replace warns how many of your values change, and which", !$("#impWarn").hidden && /^Replace changes 4 of your values to the backup's: Email, Authorized to work in the US, Resume text, 1 in matching job \/ school \/ language cards\.$/.test(warn), warn);
@@ -699,7 +700,8 @@
       check("the backup's values win", p.email === "backup@example.com" && p.resumeText === "Backup resume text" && p.answers.workAuth === "No");
       const co = p.experiences.filter((e) => e.company === "Contoso");
       check("a matching job takes the backup's values, still one card", co.length === 1 && co[0].location === "Remote");
-      check("still never the API key; Settings ticked = imported (models too)", p.api.key === "sk-ant-test-not-a-real-key" && store().settings.threshold === 0.5 && store().settings.drafts === false && p.api.draftModel === "claude-backup-model");
+      check("AI consent stays local when Settings are imported", store().settings.useAI === false && store().settings.aiConsentVersion === 1, JSON.stringify(store().settings));
+      check("still never the API key; Settings ticked = imported except AI consent (models too)", p.api.key === "sk-ant-test-not-a-real-key" && store().settings.threshold === 0.5 && store().settings.drafts === false && p.api.draftModel === "claude-backup-model");
       check("a fixed answer equal to its default is not pushed onto yours", p.answers.travel === "Maximum");
       check("summary", /^Filled 5 empty fields, replaced 3, added 1 job/.test($("#importStatus").textContent) && /settings imported\.$/.test($("#importStatus").textContent), $("#importStatus").textContent);
     },

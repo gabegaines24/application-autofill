@@ -94,7 +94,15 @@ const BANNED = ["temperature", "top_p", "top_k"];
   }
   if (bodies.length === disabledBefore) console.log(`ok   disabled provider gate: ${Object.keys(calls).length} model paths made zero requests with a fake key`);
   else { console.log(`FAIL disabled provider gate: ${bodies.length - disabledBefore} requests escaped`); failed++; }
+  // A stale or unsupported consent version cannot authorize provider requests.
+  store.settings.useAI = true;
+  store.settings.aiConsentVersion = 0;
+  const invalidConsentBefore = bodies.length;
+  await ctx.askAI({ questions: [{ id: 1, question: "Why this role?" }], context: {} });
+  if (bodies.length === invalidConsentBefore) console.log("ok   invalid consent version: provider request blocked");
+  else { console.log("FAIL invalid consent version: provider request sent"); failed++; }
   // Deliberate opt-in after migration remains effective.
+  store.settings.aiConsentVersion = 1;
   store.settings.useAI = true;
   await chrome.storage.local.set({ settings: store.settings });
   const optInBefore = bodies.length;

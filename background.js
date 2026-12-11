@@ -19,7 +19,7 @@ function migrateAiConsent() {
 async function aiRequestGate() {
   await migrateAiConsent();
   const { settings = {}, profile = {} } = await chrome.storage.local.get(["settings", "profile"]);
-  if (!settings.useAI) return { error: "Anthropic requests are turned off." };
+  if (settings.aiConsentVersion !== AI_CONSENT_VERSION || settings.useAI !== true) return { error: "Anthropic requests are turned off." };
   if (!profile.api?.key) return { error: "No Anthropic API key set (open the extension options)." };
   return { key: profile.api.key };
 }
