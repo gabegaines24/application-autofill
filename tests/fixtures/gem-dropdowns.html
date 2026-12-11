@@ -1,0 +1,162 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Software Engineer, Trading Systems - Larkmoor Capital</title>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => (typeof x === "string" ? x : x && x.nodeType ? "<" + x.tagName + ">" : JSON.stringify(x))).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    linkedin: "https://www.linkedin.com/in/test-applicant",
+    expectedGraduation: "05/2027",
+    experiences: [{ company: "Northwind", title: "Engineering Intern", startMonth: "06", startYear: "2026", endMonth: "08", endYear: "2026" }],
+    education: [{ school: "Lakeview University", degreeOptions: "Bachelor of Engineering | BEng\nBachelor's Degree", field: "Computer Engineering", endYear: "2027" }],
+    country: "United States of America", city: "Springfield", state: "New York", zip: "10001",
+    answers: { workAuth: "Yes", sponsorship: "No", over18: "Yes", previousEmployers: "", citizen: "Yes", usPerson: "Yes", clearance: "No", restrictions: "None", noticePeriod: "2 weeks" },
+    eeo: { gender: "Male", race: "Asian", veteran: "I am not a protected veteran | I am not a veteran" },
+    api: { key: "test-key", model: "stub" },
+  },
+  settings: { useAI: true, learn: true, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "TestApplicantResume 9.27.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+{ const P = STORE.profile, AL = (P.applicationLocation ||= {}), A = (P.answers ||= {}), blank = !String(AL.search || "").trim();
+  if (blank) AL.search = "New York";
+  if (blank && !String(AL.matches || "").trim()) AL.matches = "New York City, New York, United States | New York, New York, United States | New York, NY, United States | New York, NY | New York City | New York, NY, USA | New York, USA";
+  if (!String(A.officeMetro || "").trim()) A.officeMetro = "New York City | NYC | New York, NY | New York, New York | Manhattan | Brooklyn | Queens | Bronx | Staten Island | Long Island | Jersey City | Hoboken | Newark | Westchester | Stamford"; }
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    id: "test-extension",
+    onMessage: { addListener: (fn) => (onMsg = fn) },
+    sendMessage: async (msg) => {
+      if (msg.type === "DRAFT") {
+        window.__draft = msg;
+        return { model: "stub-draft-model", included: { linkedinChars: 0, resumeChars: 0, notesChars: 0, descriptionChars: 0 }, answers: msg.questions.map((q) => ({ id: q.id, answer: "A draft answer from my real background." })) };
+      }
+      if (msg.type === "CLASSIFY_ASK") {
+        window.__classify = (window.__classify || []).concat(msg.questions.map((q) => q.question));
+        return { model: "stub-haiku", categories: msg.questions.map((q) => ({ id: q.id, category: "other" })) };
+      }
+      if (msg.type === "ASK_AI") {
+        window.__aiPayload = msg.questions;
+        // Claude can't tell which desk: no answer, the dropdown stays for the user.
+        return { model: "stub-model", answers: msg.questions.map((q) => ({ id: q.id, answer: null, confidence: 0 })) };
+      }
+      if (msg.type === "MAP_MEANING") return { model: "stub-haiku", choice: null };
+      return {};
+    },
+  },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<!-- Larkmoor Capital (Gem) look-alike, fake data. The job header is the REAL structure (gem-header-raw.html, git-ignored): div.jobPostingHeader- (title), div.attributesContainer- with one item per attribute (icon + div.iconLabel- > span / div.labelText-): "New York, NY - FiDi", "Engineering", "In office", "Full-time"; no h1, no "•" line; the page's JSON-LD names only the country (USA), which HEAD took as the job location. The question dropdowns are the REAL structure (gem-dropdown-raw.html /
+     gem-dropdown-open-raw.html, git-ignored): a labelled question block (div.flex-30 > span.bodyImportant- with the question)
+     holding a <button type="button" class="... inputGroupEligible- ..."> showing "Select an option"; a click opens a portal
+     menu (div#floating-ui-portal > div > menu[role=listbox] > li[role=option][aria-selected] > div.mainContent- > div >
+     div.text-). HEAD found none of them (fields found had no dropdowns). 1. sponsorship -> No. 2. onsite 4 days a week ->
+     the office rule with the job location (New York) -> Yes. 3. ever worked for Larkmoor -> No. 4. a desk preference no rule
+     answers -> yellow. 5. The restrictions textarea naming "notice period" among its examples went to the notice-period rule;
+     it is the restrictions rule. 6. A yes / no radio version (-> No). 7. A real notice-period question (control). -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Software Engineer, Trading Systems","jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressCountry":"USA"}}}</script>
+<div class="flex-30" style="gap: 16px; flex-direction: column; align-items: flex-start; flex-grow: 0;"><div class="jobPostingHeader-29">Software Engineer, Trading Systems</div><div class="attributesContainer-31"><div class="flex-30" style="gap: 8px; align-items: flex-start; flex-grow: 0; align-self: baseline;"><i class="container-18 small-20"><svg width="24" height="24" viewBox="0 0 24 24" fill="#8d8d8d" xmlns="http://www.w3.org/2000/svg" class="icon-17 small-20"><path d="M12 2Z" fill="current"></path></svg></i><div class="iconLabel-32"><span>New York, NY - FiDi</span></div></div><div class="flex-30" style="gap: 8px; align-items: flex-start; flex-grow: 0; align-self: baseline;"><i class="container-18 small-20"><svg width="24" height="24" viewBox="0 0 24 24" fill="#8d8d8d" xmlns="http://www.w3.org/2000/svg" class="icon-17 small-20"><path d="M12 2Z" fill="current"></path></svg></i><div class="iconLabel-32">Engineering</div></div><div class="flex-30" style="gap: 8px; align-items: flex-start; flex-grow: 0; align-self: baseline;"><i class="container-18 small-20"><svg width="24" height="24" viewBox="0 0 24 24" fill="#8d8d8d" xmlns="http://www.w3.org/2000/svg" class="icon-17 small-20"><path d="M12 2Z" fill="current"></path></svg></i><div class="labelText-33">In office</div></div><div class="flex-30" style="gap: 8px; align-items: flex-start; flex-grow: 0; align-self: baseline;"><i class="container-18 small-20"><svg width="24" height="24" viewBox="0 0 24 24" fill="#8d8d8d" xmlns="http://www.w3.org/2000/svg" class="icon-17 small-20"><path d="M12 2Z" fill="current"></path></svg></i><div class="labelText-34">Full-time</div></div></div><div class="typography-35"><div class="container-36"><h2><strong>About Larkmoor Capital</strong></h2><div>Larkmoor Capital builds low-latency trading systems.</div><div><strong>Onsite:</strong> Able to work in our New York office 4 days a week.</div></div></div>
+<div class="formContainer-25"><div class="formLayout-43"><div class="h2-45 primary-51">Ready to apply?</div><div class="form-38" id="form"></div>
+<button type="submit" class="button-130" id="apply">Apply</button></div></div>
+<pre id="out"></pre>
+<script>
+let k = 0;
+const chev = `<i class="container-18 small-20"><svg width="24" height="24" viewBox="0 0 24 24" fill="#404449" xmlns="http://www.w3.org/2000/svg" class="icon-17 small-20"><path d="M15.7 9.5H8.3L12 15Z" fill="current"></path></svg></i>`;
+const block = (label, inner) => `<div class="flex-30" style="gap: 6px; flex-direction: column; justify-content: center; flex-grow: 0;"><div class="flex-30" style="gap: 4px; flex-direction: column; flex-grow: 0;"><span class="bodyImportant-47 primary-51">${label}<span class="requiredAsterisk-110"> *</span></span></div>${inner}</div>`;
+const drop = () => `<div><div class="flex-30" style="gap: 5px; flex-direction: column; justify-content: center; flex-grow: 0;"><button type="button" class="button-115 button-d${k++}-129 inputGroupEligible-92 normal-125 secondary-118"><div class="buttonContentContainer-111">Select an option</div>${chev}</button></div></div>`;
+const radios = (opts) => opts.map((o) => { const id = "r" + k++; return `<div><input class="radioInput-110" id="${id}" type="radio"><label for="${id}" class="label-111"><div class="body-48 primary-51">${o}</div></label></div>`; }).join("");
+const area = () => `<div class="textareaField-121"><div class="growWrap-122"><textarea class="textarea-123"></textarea></div></div>`;
+const text = () => `<div class="textField-77"><div class="inputWrapper-80"><input class="input-84" type="text"></div></div>`;
+const OPTS = {};
+const Q = [
+  ["Will you now or in the future require Larkmoor Capital to sponsor an employment visa on your behalf to commence or continue to work with us (e.g. H-1B visa status)?", ["Yes", "No"]],
+  ["Are you open to working onsite at least 4 days a week?", ["Yes", "No"]],
+  ["Have you ever worked for Larkmoor Capital as a full-time or part-time employee, as an intern, or as a contractor?", ["Yes", "No"]],
+  ["Which of our trading desks interests you most?", ["Equities", "Fixed Income", "Commodities", "No preference"]],
+];
+document.getElementById("form").innerHTML = [
+  block("First Name", text()),
+  ...Q.map(([q, o]) => { OPTS[q] = o; return block(q, drop()); }),
+  block("Do you have any employment restrictions (e.g., non-compete, garden leave, or notice period) we should be aware of?", area()),
+  block("Are you subject to any employment restrictions, such as a non-compete or garden leave?", radios(["Yes", "No"])),
+  block("What is your notice period?", text()),
+].join("");
+// The portal menu, as captured. The sponsorship item's first click doesn't register (the extension must reopen and click again).
+window.__menuOpens = 0;
+window.__applyClicks = 0;
+document.getElementById("apply").addEventListener("click", (e) => { e.preventDefault(); window.__applyClicks++; });
+let sponsorMiss = 1;
+const closeMenu = () => document.getElementById("floating-ui-portal")?.remove();
+for (const btn of document.querySelectorAll("#form button[type=button]")) {
+  const lab = btn.closest(".flex-30").parentElement.closest(".flex-30")?.querySelector('[class^="bodyImportant-"]')?.firstChild.textContent.trim()
+    || btn.closest('[class^="form-"] > .flex-30').querySelector('[class^="bodyImportant-"]').firstChild.textContent.trim();
+  btn.addEventListener("click", () => {
+    if (document.getElementById("floating-ui-portal")?.dataset.for === lab) return closeMenu();
+    closeMenu();
+    window.__menuOpens++;
+    const portal = document.createElement("div"); portal.id = "floating-ui-portal"; portal.dataset.for = lab;
+    portal.innerHTML = `<div data-floating-ui-portal=""><menu role="listbox" class="menu-172" tabindex="-1" data-floating-ui-focusable="" aria-orientation="vertical">${OPTS[lab].map((o) => `<li class="selectOption-183" tabindex="0" role="option" aria-selected="false" aria-disabled="false"><div class="mainContent-184"><div><div class="text-185">${o}</div></div></div></li>`).join("")}</menu></div>`;
+    for (const li of portal.querySelectorAll("li")) li.addEventListener("click", () => {
+      if (/sponsor/.test(lab) && sponsorMiss-- > 0) return; // a click that doesn't take
+      btn.querySelector('[class^="buttonContentContainer-"]').textContent = li.textContent.trim();
+      closeMenu();
+    });
+    document.body.appendChild(portal);
+  });
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+</script>
+<!--SCRIPTS-->
+<script>
+const report = () => [...document.querySelectorAll('[class^="form-"] > .flex-30')].map((c) => {
+  const lab = (c.querySelector('[class^="bodyImportant-"]')?.firstChild.textContent || "").trim();
+  const on = [...c.querySelectorAll("input[type=radio]")].filter((x) => x.checked).map((x) => x.nextElementSibling.textContent.trim());
+  const t = c.querySelector("input[type=text], textarea");
+  const b = c.querySelector("button[type=button]");
+  const val = b ? b.innerText.trim() : on.length ? on.join(", ") : t ? t.value : "";
+  const marked = c.dataset.wdaf || c.querySelector("[data-wdaf]")?.dataset.wdaf || "-";
+  return lab.slice(0, 60) + " = " + JSON.stringify(val) + " mark=" + marked;
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "MENU " + JSON.stringify({ opens: window.__menuOpens, leftOpen: !!document.getElementById("floating-ui-portal"), applyClicks: window.__applyClicks }),
+    "STATS " + JSON.stringify(stats), "TOAST " + JSON.stringify((document.getElementById("aaf-done-toast")?.shadowRoot?.querySelector(".box")?.innerText || "").replace(/\n/g, " | ")),
+    "AI " + JSON.stringify((window.__aiPayload || []).map((q) => q.question)),
+    "CLASSIFY " + JSON.stringify(window.__classify || []),
+    ...window.__errors.map((e) => "ERR " + e),
+    ...window.__logs.map((l) => "LOG " + l),
+    ...report().map((f) => "FIELD " + f),
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>

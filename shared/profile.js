@@ -426,8 +426,9 @@
     const m = label.match(EMPLOYED_AT);
     if (!m) return null;
     // Also cut at "as an employee or contractor" ("Have you previously worked for NVEXA as an
-    // employee or contractor?" once gave "NVEXA as an employee", "contractor").
-    let seg = m[1].split(/[?;]|\s+(?:since|during|within|before|after|from)\s+|\s+in the (?:past|last)\b|\s+at any time|,\s+the\s+|,?\s+\(?including\b|\s+as\s+(?:an?\s+)?(?:employee|contractor|consultant|intern|worker)\b/i)[0];
+    // employee or contractor?" once gave "NVEXA as an employee", "contractor"), "as a full-time or part-time employee"
+    // (Larkmoor, Gem: "Larkmoor Capital as a full-time") and "in any capacity".
+    let seg = m[1].split(/[?;]|\s+(?:since|during|within|before|after|from)\s+|\s+in the (?:past|last)\b|\s+at any time|,\s+the\s+|,?\s+\(?including\b|\s+as\s+(?:an?\s+)?(?:employee|contractor|consultant|intern|worker|(?:full|part)[- ]?time|temporary|seasonal|summer|paid|unpaid)\b|\s+in any capacity\b/i)[0];
     const names = seg.split(/\s*,\s*|\s+or\s+|\s*\/\s*/);
     // Predecessors listed in parentheses: "(including but not limited to NationsTrust, Fleet, ... and Merrow Lynde)".
     // [^()] so the match can't start at an earlier "including ... (" and swallow the first name.
@@ -1235,7 +1236,7 @@
     return null;
   }
   const TRAVEL_Q = /willing to travel|able to travel|ability to travel|open to travel|comfortable (with )?travel|travel requirement|requires? (up to \d+ )?travel|percent(age)? of (your )?(time )?travel|how much travel|travel up to|travel \d+ ?%|travel for (work|business)/;
-  const RESTRICTION_Q = /non ?compete|non ?solicit|restrictive covenant|employment restriction|restrictions? (on|that would (limit|restrict)) (your )?(ability|employment)|bound by (any|an) (agreement|contract)|agreement that (would )?(restrict|limit|prevent)/;
+  const RESTRICTION_Q = /non ?compete|non ?solicit|garden leave|restrictive covenant|employment restriction|restrictions? (on|that would (limit|restrict)) (your )?(ability|employment)|bound by (any|an) (agreement|contract)|agreement that (would )?(restrict|limit|prevent)/;
   // Returns: value | {value, review:true} | SKIP | ATTEST | undefined (unknown -> treat as a question)
   // ctx (optional, from the main pass): { splitAddress } = the form has separate address line / city / zip fields.
   // A leading question number ("5. Are you ...", "5a. Expected degree completion date", "Q5:"; followed by . ) or :
@@ -1424,7 +1425,12 @@
     if (GOV_ATTEST.test(L)) return ATTEST;
     // Notice period for the current employer ("What is your notice period?", "How much notice do you need to
     // give?"): Options "Notice period for current employer" (blank = left for you), blue, never Claude, never learned.
-    if (globalThis.AAF_LEARN_RULES?.NOTICE_Q.test(L) && !/^if\b/.test(L)) {
+    // Only questions mainly about notice: one asking about employment restrictions / a non-compete / garden leave that
+    // lists a notice period among its examples ("Do you have any employment restrictions (e.g., non-compete, garden
+    // leave, or notice period) we should be aware of?", Larkmoor, Gem: "notice period: not set in Options") is the
+    // restrictions rule's, below.
+    const restrictionAsk = RESTRICTION_Q.test(L);
+    if (globalThis.AAF_LEARN_RULES?.NOTICE_Q.test(L) && !/^if\b/.test(L) && !restrictionAsk) {
       const np = a.noticePeriod?.trim();
       if (!namedLogged.has("notice|" + f.label)) {
         namedLogged.add("notice|" + f.label);
@@ -1436,7 +1442,7 @@
     // Start date / availability ("desired start date", "when can you start", "earliest start date", notice period): always
     // yellow, never a learned answer or Claude (dates go stale; only the user knows). AVAILABILITY_Q is in
     // shared/learning.js (and background.js, for the learned-answer purge).
-    if (AAF.AVAILABILITY_Q?.test(L)) {
+    if (AAF.AVAILABILITY_Q?.test(L) && !restrictionAsk) {
       if (!namedLogged.has("avail|" + f.label)) {
         namedLogged.add("avail|" + f.label);
         dbg(`start date / availability: left for you, never sent to Claude: ${f.label.slice(0, 80)}`);

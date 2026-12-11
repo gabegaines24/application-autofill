@@ -60,6 +60,72 @@
       delete u.host.dataset.aafSpot;
     }
   }
+  // Never cover the page's own buttons (Rippling pins its Apply / Submit button at the bottom right, where the floating
+  // button sat on top of it). Every portal, the floating spot only: after placing the button, on scroll / resize
+  // (throttled) and on main.js's 1.5 s tick, the button's default spot (16 px from the bottom right) is checked against
+  // every visible button, link and [role=button] on the page (our own UI excepted). Covering one, the button is raised so
+  // its bottom sits 12 px above the highest one it would cover (checked again at the new spot, in case it lands on
+  // another); back to 16 px once nothing is covered. Always fully on screen: when raising would push it off the top, it
+  // moves left of the element instead, so it never covers what it moved away from. Logged once per element:
+  // "Autofill button raised above <text>".
+  const GAP = 12, EDGE = 16, TOP_MIN = 8;
+  const CLICKABLE = 'button, a[href], [role="button"], input[type="submit"], input[type="button"], input[type="reset"]';
+  const raisedLogged = new Set();
+  const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const shown = (el, r) => {
+    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0;
+  };
+  const labelOf = (el) => (el.innerText || el.value || el.getAttribute("aria-label") || el.title || el.tagName.toLowerCase()).replace(/\s+/g, " ").trim().slice(0, 60);
+  function avoidOverlap() {
+    if (!ui || inFrame || u_inline() || ui.host.style.display === "none") return;
+    const btn = ui.btn.getBoundingClientRect();
+    const w = btn.width, h = btn.height;
+    if (!w || !h) return;
+    const at = (bottom, right) => ({ left: innerWidth - right - w, right: innerWidth - right, top: innerHeight - bottom - h, bottom: innerHeight - bottom });
+    const els = [...document.querySelectorAll(CLICKABLE)].filter((el) => !ui.host.contains(el)).map((el) => ({ el, r: el.getBoundingClientRect() })).filter((x) => shown(x.el, x.r));
+    let bottom = EDGE, right = EDGE, raisedOver = null;
+    for (let i = 0; i < 6; i++) {
+      const hits = els.filter((x) => overlaps(at(bottom, right), x.r));
+      if (!hits.length) break;
+      const top = hits.reduce((m, x) => (x.r.top < m.r.top ? x : m));
+      const next = Math.round(innerHeight - top.r.top + GAP);
+      if (innerHeight - next - h < TOP_MIN) {
+        // Raising would leave the screen: sit left of the element at the default height instead.
+        bottom = EDGE;
+        right = Math.max(EDGE, Math.round(innerWidth - top.r.left + GAP));
+        raisedOver = raisedOver || top;
+        if (innerWidth - right - w < 0) right = EDGE; // no room either way: the default spot
+        break;
+      }
+      bottom = next;
+      raisedOver = raisedOver || top;
+    }
+    const css = `${bottom}px`, cssR = `${right}px`;
+    if (ui.host.style.bottom !== css || ui.host.style.right !== cssR) {
+      ui.host.style.bottom = css;
+      ui.host.style.right = cssR;
+      if (raisedOver) {
+        const t = labelOf(raisedOver.el);
+        if (!raisedLogged.has(t)) {
+          raisedLogged.add(t);
+          AAF.dbg?.(`Autofill button raised above ${t} (it would cover it; now ${right === EDGE ? `${bottom}px from the bottom` : `left of it, ${right}px from the right`})`);
+        }
+      }
+    }
+  }
+  const u_inline = () => ui?.host.dataset.aafSpot === "inline";
+  let avoidT = null;
+  const avoidSoon = () => {
+    if (avoidT) return;
+    avoidT = setTimeout(() => {
+      avoidT = null;
+      avoidOverlap();
+    }, 150);
+  };
+  addEventListener("scroll", avoidSoon, { capture: true, passive: true });
+  addEventListener("resize", avoidSoon, { passive: true });
   function toast(html, ms) {
     const u = ensureUI();
     u.toast.innerHTML = html;
@@ -73,6 +139,7 @@
     if (isForm || ui) placeButton(isForm ? spot : null);
     if (isForm) ensureUI().host.style.display = "";
     else if (ui) ui.host.style.display = "none";
+    if (isForm) avoidOverlap();
   }
   // True for elements inside our own floating panel (never typed into or treated as page fields).
   const isOwnUI = (el) => !!ui?.host.contains(el);

@@ -63,29 +63,61 @@
   const isEduField = (f) => f.type !== "file" && (AAF.EDU_LABEL.test(f.nl) || !!globalThis.AAF_LEARN_RULES?.eduFixedLabel(f.label));
 
   // ----------------------------------------------------------- job posting
-  // The posting header (outside the form): the job title (h1) and a line of "•"-separated facts like
-  // "San Francisco • New York • In office • Full-time". Workplace / employment words are dropped; the
-  // rest are locations ("San Francisco; New York"). Description: the longest text block outside the
-  // form. JSON-LD on the page is the shared fallback (shared/job.js).
+  // The posting header, outside the form (real markup: tests/fixtures/gem-header-raw.html, git-ignored):
+  // div.jobPostingHeader-NNN (the title), then div.attributesContainer-NNN with one item per attribute, each an icon <i>
+  // and a label (div.iconLabel-NNN > span, or div.labelText-NNN): "New York, NY - FiDi", "Engineering", "In office",
+  // "Full-time". Larkmoor: there was no h1 and no "•" line, so nothing was read here and the shared fallback took the
+  // page's JSON-LD, "USA" ("job location "USA"; not in your office locations"). The location is every item that looks
+  // like a place (a comma, as in "City, ST", or a place name the shared matcher knows); workplace / employment /
+  // department words never are. A neighborhood after " - " is set aside for matching ("New York, NY - FiDi" ->
+  // "New York, NY"), the full text logged. Several locations (several items, or one item listing them) are kept as a
+  // "; " list, which the office rule matches one by one. The older guess, a "•"-separated line under an h1, is kept as a
+  // fallback. Description: the longest text block outside the form. JSON-LD on the page is the shared fallback
+  // (shared/job.js), which logs when it disagrees.
   const NOT_PLACE = /^(in office|on ?site|hybrid|remote|full ?time|part ?time|contract|contractor|intern(ship)?|temporary|permanent|\d+\+? (years?|yrs?)|engineering|product|design|sales|marketing|operations|\$.*)$/;
+  const looksPlace = (t) => {
+    const n = norm(t);
+    if (!n || n.length > 80 || NOT_PLACE.test(n)) return false;
+    if (/,/.test(t)) return true;
+    return (AAF.placeKeys?.(t) || []).some((k) => k && k !== n) || /^(new york|nyc|san francisco|sf|bay area|london|boston|chicago|seattle|austin|los angeles|washington dc|toronto|remote)\b/.test(n);
+  };
+  const noHood = (t) => t.replace(/\s+[-–—]\s+[^,;]+$/, "").trim();
+  function headerLocations(root, outside) {
+    const head = [...document.querySelectorAll(P("jobPostingHeader"))].find(outside);
+    let box = [...document.querySelectorAll(P("attributesContainer"))].find(outside);
+    if (!box && head) box = head.nextElementSibling;
+    if (!box) return null;
+    const items = [...box.children];
+    const texts = items.map((it) => (it.querySelector(P("iconLabel")) || it.querySelector(P("labelText")) || it).innerText || it.textContent || "")
+      .map((t) => t.trim()).filter(Boolean);
+    const full = texts.flatMap((t) => t.split(/\s*(?:;|\||•|\n)\s*/)).filter(looksPlace);
+    if (!full.length) {
+      dbg(`job header: attributes [${texts.join(" | ")}], none looks like a place`);
+      return null;
+    }
+    const locs = full.map(noHood);
+    dbg(`job header: location ${full.map((t) => JSON.stringify(t)).join(", ")}` + (locs.join() !== full.join() ? ` -> ${locs.map((t) => JSON.stringify(t)).join(", ")} (neighborhood set aside for matching)` : ""));
+    return locs.join("; ");
+  }
   function jobInfo() {
     const root = formRoot();
     const outside = (el) => !root || !root.contains(el);
+    let location = headerLocations(root, outside) || "";
     const h1 = [...document.querySelectorAll("h1")].find((h) => outside(h) && visible(h));
-    let location = "";
-    const scope = h1 ? h1.closest("header, section, div") || document.body : document.body;
-    for (const el of scope.querySelectorAll("p, span, div, li")) {
-      if (!outside(el) || el.children.length > 3) continue;
-      const t = (el.innerText || "").trim();
-      if (!t.includes("•") || t.length > 200) continue;
-      const parts = t.split("•").map((x) => x.trim()).filter(Boolean);
-      const places = parts.filter((x) => !NOT_PLACE.test(norm(x)));
-      if (places.length) {
-        location = places.join("; ");
-        break;
+    if (!location && h1) {
+      const scope = h1.closest("header, section, div") || document.body;
+      for (const el of scope.querySelectorAll("p, span, div, li")) {
+        if (!outside(el) || el.children.length > 3) continue;
+        const t = (el.innerText || "").trim();
+        if (!t.includes("•") || t.length > 200) continue;
+        const places = t.split("•").map((x) => x.trim()).filter(Boolean).filter((x) => !NOT_PLACE.test(norm(x)));
+        if (places.length) {
+          location = places.join("; ");
+          break;
+        }
       }
     }
-    const blocks = [...document.querySelectorAll("article, main section, [class*='description' i], [class*='content' i]")].filter(outside);
+    const blocks = [...document.querySelectorAll("article, main section, [class*='description' i], [class*='content' i], [class^='typography-']")].filter(outside);
     const description = blocks.map((b) => (b.innerText || "").trim()).sort((a, b) => b.length - a.length)[0] || "";
     return { location, description: description.slice(0, 12000) };
   }
@@ -97,12 +129,35 @@
   // li[role="menuitem"].dropdownItem-NNN > ... > div.text-NNN. Matched by prefix, role and structure (the class
   // suffixes are generated). shared/form.js drives it as a `custom` dropdown (open, read, click, verify, close).
   const { click, key, kbd, waitFor, sleep, dbg } = AAF;
-  const PLACEHOLDER = /^(please select|select\.*|select one|choose\.*)$/i;
-  const isDropBtn = (b) =>
-    b?.tagName === "BUTTON" && b.type === "button" && !!b.parentElement?.matches(P("input")) && [...b.parentElement.children].some((c) => c !== b && c.matches(LABEL));
+  // Custom questions use the same widget in a different spot (Larkmoor: "Will you now or in the future require ... to
+  // sponsor an employment visa ...?", "Are you open to working onsite at least 4 days a week?", "Have you ever worked for
+  // ...?" were never found: fields found listed only Gender and Race). There the button (class "button-NNN
+  // inputGroupEligible-NNN", showing "Select an option") sits in plain divs, and the question's bodyImportant label is in
+  // a sibling block of the question's div; the open list is menu[role="listbox"] > li[role="option"]. A dropdown button
+  // is: type="button" (never the Apply submit), not inside an open menu, showing a placeholder ("Select an option",
+  // "Please select", ...) or carrying inputGroupEligible in its class or sitting in Gem's input-NNN wrapper (the
+  // self-ID one), with a question label in its question block: the nearest ancestor (up to 6 levels) holding a
+  // bodyImportant label and no other control.
+  const PLACEHOLDER = /^(please select|select\.*|select an? option\.*|select one|choose\.*|choose an? option\.*)$/i;
+  const btnText = (b) => (b.innerText || b.textContent || "").trim().split("\n")[0].trim();
+  const questionBlock = (b) => {
+    for (let el = b.parentElement, i = 0; el && el !== document.body && i < 6; el = el.parentElement, i++) {
+      const others = [...el.querySelectorAll("input:not([type=hidden]), textarea, select, button")].filter((c) => c !== b && !b.contains(c));
+      if (others.length) return null;
+      if (el.querySelector(LABEL)) return el;
+    }
+    return null;
+  };
+  const isDropBtn = (b) => {
+    if (b?.tagName !== "BUTTON" || b.type !== "button" || b.closest('[role="listbox"], [role="menu"], menu')) return false;
+    // Gem's self-ID dropdown (Notional): the button in an input-NNN div beside its label.
+    if (b.parentElement?.matches(P("input")) && [...b.parentElement.children].some((c) => c !== b && c.matches(LABEL))) return true;
+    const looks = PLACEHOLDER.test(btnText(b)) || /(^|\s)inputGroupEligible-/.test(b.className || "");
+    return looks && !!questionBlock(b);
+  };
   const menus = () =>
     [...document.querySelectorAll('#floating-ui-portal menu, #floating-ui-portal [role="menu"], menu[class^="menu-"], menu[class*=" menu-"]')]
-      .filter((m, i, all) => all.indexOf(m) === i && visible(m) && m.querySelector('[role="menuitem"]'));
+      .filter((m, i, all) => all.indexOf(m) === i && visible(m) && m.querySelector('[role="menuitem"], [role="option"]'));
   const openMenu = () => menus().pop() || null;
   let owner = null; // the button whose menu we opened
   const closeAny = async () => {
@@ -120,7 +175,7 @@
     menu: (f) => (owner === f.ctrl ? openMenu() : null),
     options: (f) =>
       owner === f.ctrl
-        ? [...(openMenu()?.querySelectorAll('[role="menuitem"]') || [])].filter((li) => li.getAttribute("aria-disabled") !== "true" && visible(li)).map((el) => ({ el, text: itemText(el) })).filter((o) => o.text)
+        ? [...(openMenu()?.querySelectorAll('[role="menuitem"], [role="option"]') || [])].filter((li) => li.getAttribute("aria-disabled") !== "true" && visible(li)).map((el) => ({ el, text: itemText(el) })).filter((o) => o.text)
         : [],
     async open(f) {
       if (owner === f.ctrl && openMenu()) return openMenu();
@@ -136,7 +191,7 @@
     },
     async search() {},
     value: (f) => {
-      const t = (f.ctrl.innerText || "").trim().split("\n")[0].trim();
+      const t = btnText(f.ctrl);
       return PLACEHOLDER.test(t) ? "" : t;
     },
     async close() {

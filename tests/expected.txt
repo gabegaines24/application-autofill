@@ -940,3 +940,24 @@ greenhouse-city-dropdown :: City of residence => = "Springfield" mark=review
 greenhouse-city-dropdown :: Which city do you live in? => = "New York City" mark=review
 greenhouse-city-dropdown :: Which city do you reside in today? => = "" mark=needs
 greenhouse-city-dropdown-street :: Which city do you currently reside in? => = "Springfield" mark=review
+# The floating Autofill button never covers the page's pinned Apply button: raised 12 px above it, back down when it's gone.
+rippling-apply :: check: Autofill button with Apply pinned => doesn't cover Apply, gap 12 px, fully on screen
+rippling-apply :: check: Autofill button after Apply is gone => y 429-467, Apply hidden, fully on screen
+workable-apply :: check: button vs submit => doesn't cover Submit
+workable-spa :: check: button vs submit => doesn't cover Submit
+gem-dropdowns :: Will you now or in the future require Larkmoor Capital to sp => = "No" mark=review
+gem-dropdowns :: Are you open to working onsite at least 4 days a week? => = "Yes" mark=review
+gem-dropdowns :: Have you ever worked for Larkmoor Capital as a full-time or  => = "No" mark=review
+gem-dropdowns :: Which of our trading desks interests you most? => = "Select an option" mark=needs
+gem-dropdowns :: Do you have any employment restrictions (e.g., non-compete,  => = "No, I have no employment restrictions." mark=review
+gem-dropdowns :: Are you subject to any employment restrictions, such as a no => = "No" mark=review
+gem-dropdowns :: What is your notice period? => = "2 weeks" mark=review
+gem-dropdowns :: !LOG => notice period: "2 weeks" from Options (blue): Do you have any employment restrictions
+gem-dropdowns :: !LOG => companies [Larkmoor Capital as a
+gem-dropdowns :: !LOG => BLOCKED click on button "Apply"
+gem-dropdowns :: !LOG => job location: not found
+gem-dropdowns :: !LOG => job location: "USA"
+gem-dropdowns-multi :: Are you open to working onsite at least 4 days a week? => = "Yes" mark=review
+gem-dropdowns-multi :: Will you now or in the future require Larkmoor Capital to sp => = "No" mark=review
+gem-dropdowns-multi :: !LOG => job location: "USA"
+gem-dropdowns-multi :: !LOG => job location: not found

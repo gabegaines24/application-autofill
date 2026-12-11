@@ -43,7 +43,7 @@
   // where you live / are based count too.
   const LOCATION_Q = /\b(open|willing|able|plan(ning)?|prepared|consider(ing)?)\b.{0,20}\b(mov(e|ing)|relocat\w*)\b|\bmov(e|ing) (to|for|there|here|closer)\b|\bdays? ?(a |per |each |every |\/ ?)?week\b|\bin (our|the|one of our) (\w+ ){0,3}offices?\b|\boffices?\b.{0,40}\b(days?|weekly|onsite|on site|in person)\b|\byou( do not| dont| don t| currently| now)? (live|reside|are (currently )?(based|located))\b|\bwhere (do|are) you (currently )?(live|living|reside|based|located)\b|\boffices?\b.{0,40}\b(closest|nearest|near|close to)\b|\b(closest|nearest) (office|location)\b|\b(your |current )?residence\b|\bon ?site\b|\bin (the )?office\b|\bin office\b|\bhybrid\b|\bremote(ly)?\b|\brelocat|\bcommut|\bdays? (per|a|each|every) week\b|\bin person\b|\bwork from (home|the office)\b/;
   const TRAVEL_Q = /willing to travel|able to travel|ability to travel|open to travel|comfortable (with )?travel|travel requirement|requires? (up to \d+ )?travel|percent(age)? of (your )?(time )?travel|how much travel|travel up to|travel \d+ ?%|travel for (work|business)/;
-  const RESTRICTION_Q = /non ?compete|non ?solicit|restrictive covenant|employment restriction|restrictions? (on|that would (limit|restrict)) (your )?(ability|employment)|bound by (any|an) (agreement|contract)|agreement that (would )?(restrict|limit|prevent)/;
+  const RESTRICTION_Q = /non ?compete|non ?solicit|garden leave|restrictive covenant|employment restriction|restrictions? (on|that would (limit|restrict)) (your )?(ability|employment)|bound by (any|an) (agreement|contract)|agreement that (would )?(restrict|limit|prevent)/;
   // Attestations / certifications: truthfulness and conflict statements ("Do you verify your responses are
   // true and complete?", "I agree / certify / acknowledge that ...", a close relationship with people
   // responsible for hiring). Left yellow every time.
@@ -322,6 +322,7 @@
     if (CONSENT_Q.test(n)) return "consent";
     if (type === "file" || FILE_Q.test(n) || FILE_PATH.test(String(a || "").trim())) return "file upload";
     if (COMPENSATION_Q.test(n)) return "compensation";
+    if (RESTRICTION_Q.test(n)) return "fixed answer: non-compete";
     if (NOTICE_Q.test(n)) return "notice period";
     if (AVAILABILITY_Q.test(n)) return "availability";
     if (TRAVEL_Q.test(n) && !/relocat|commut/.test(n)) return "fixed answer: travel";

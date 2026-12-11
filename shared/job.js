@@ -90,7 +90,12 @@
     } catch (e) {
       dbg(`job posting: the adapter's reader failed: ${e.message}`);
     }
-    if (!info.location || !info.description) take(fromLD(document), "JSON-LD on this page");
+    // JSON-LD is the fallback; when the adapter read a location and JSON-LD says something else (Gem's posting:
+    // "USA" while the header said "New York, NY - FiDi"), the page's own wins and the other is logged.
+    const ld = fromLD(document);
+    const ldLoc = clean(ld.location);
+    if (info.location && ldLoc && norm(ldLoc) !== norm(info.location)) dbg(`job location: JSON-LD on this page says "${ldLoc.slice(0, 120)}"; using the ${info.from.location} one`);
+    if (!info.location || !info.description) take(ld, "JSON-LD on this page");
     dbg(
       `job location: ${info.location ? `"${info.location.slice(0, 120)}" (from ${info.from.location})` : "not found"}; ` +
         `job description: ${info.description ? `${info.description.length} chars (from ${info.from.description})` : "not found"}`

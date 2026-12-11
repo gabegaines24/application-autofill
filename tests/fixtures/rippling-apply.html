@@ -7,6 +7,8 @@
   body { font: 14px sans-serif; }
   [data-testid="popper"] { position: absolute; background: #fff; border: 1px solid #999; width: 320px; z-index: 504; }
   [role="option"] { padding: 4px; }
+  /* Rippling pins its Apply button at the bottom right (the floating Autofill button sat on top of it). */
+  [data-testid="Apply"] { position: fixed; right: 16px; bottom: 16px; padding: 12px 28px; font: 600 14px sans-serif; }
 </style>
 <script>
 // ---- stub chrome API (test only)
@@ -165,7 +167,27 @@ setTimeout(async () => {
     const v = own ? own.value : radio ? radio.textContent.trim() : cb ? (cb.tagName === "INPUT" ? cb.value : cb.textContent.trim()) : file ? (f.textContent.match(/Total \d+ file/) || [""])[0] : inp ? inp.value : "";
     return lab.slice(0, 60) + " = " + JSON.stringify(v) + " mark=" + mark(f);
   }).filter((x) => !/^ = ""/.test(x));
+  // The floating Autofill button vs Rippling's pinned Apply button; then Apply goes away and the button comes back down.
+  const r = (x) => Math.round(x);
+  const box = (el) => { const b = el.getBoundingClientRect(); return { b, s: "x " + r(b.left) + "-" + r(b.right) + " y " + r(b.top) + "-" + r(b.bottom) }; };
+  const placeCheck = () => {
+    const hb = [...document.querySelectorAll("*")].map((x) => x.shadowRoot?.querySelector("button")).find((b) => b && b.textContent.trim() === "Autofill page");
+    const ab = document.querySelector('[data-testid="Apply"]');
+    if (!hb) return "no Autofill button";
+    const a = box(hb), s = ab && getComputedStyle(ab).display !== "none" ? box(ab) : null;
+    const hit = s && a.b.left < s.b.right && s.b.left < a.b.right && a.b.top < s.b.bottom && s.b.top < a.b.bottom;
+    const onScreen = a.b.left >= 0 && a.b.top >= 0 && a.b.right <= innerWidth && a.b.bottom <= innerHeight;
+    return "viewport " + innerWidth + "x" + innerHeight + ", Autofill button " + a.s + (s ? ", Apply " + s.s + ", " + (hit ? "COVERS Apply" : "doesn't cover Apply") + (hit ? "" : ", gap " + r(s.b.top - a.b.bottom) + " px") : ", Apply hidden") + ", " + (onScreen ? "fully on screen" : "OFF SCREEN");
+  };
+  await new Promise((res) => setTimeout(res, 1700));
+  const placeWithApply = placeCheck();
+  document.querySelector('[data-testid="Apply"]').style.display = "none";
+  window.dispatchEvent(new Event("resize"));
+  await new Promise((res) => setTimeout(res, 400));
+  const placeWithout = placeCheck();
   document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "FIELD check: Autofill button with Apply pinned = " + placeWithApply,
+    "FIELD check: Autofill button after Apply is gone = " + placeWithout,
     "STATS " + JSON.stringify(stats), "TOAST " + JSON.stringify((document.getElementById("aaf-done-toast")?.shadowRoot?.querySelector(".box")?.innerText || "").replace(/\n/g, " | ")),
     "GUARD " + JSON.stringify(AAF.click(document.querySelector('[data-testid="Apply"]'))),
     "POPPER " + JSON.stringify({ opens: window.__opens, leftOpen: !!document.querySelector('[data-testid="popper"]') }),

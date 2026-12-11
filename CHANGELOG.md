@@ -29,6 +29,10 @@ Company names in this file are fictional stand-ins for the job postings that tau
 - "Please confirm your City and State" got the city alone. City and state questions now get your application location search term plus your state abbreviation ("New York, NY"), and city questions the city; with no search term, your address city. City dropdowns ("Which city do you reside in?") try the search term first, then your accepted names, then your address city. Street-address forms keep your real address.
 - Questions containing "U.S." were split into sentences at "U.S.", so a yes / no question could be misread; dotted abbreviations are now kept together.
 - Yes / No options drawn as styled radios whose real radio is hidden from screen readers were skipped; they are filled now, by clicking the styled option and checking that it reads as selected. A click that doesn't register is logged and the question left yellow.
+- The floating Autofill button no longer covers a page's own button at the bottom right (Rippling's pinned Apply, Workable's Submit): it moves up to sit just above it, or beside it when there's no room, and moves back down when the page's button is gone.
+- Gem question dropdowns showing "Select an option" (sponsorship, working onsite N days a week, whether you've worked there before) were never found. They are now filled like any other question: sponsorship No, onsite from the job location, previous employment from your work history; anything no rule answers is left for you.
+- Gem postings: the job location is now read from the posting header ("New York, NY - FiDi"; the neighborhood is set aside), where it had been taken as just "USA", so office questions were left for you.
+- "Do you have any employment restrictions (e.g., non-compete, garden leave, or notice period) ...?" got your notice period. It is the employment-restrictions question ("No, I have no employment restrictions."); only questions mainly about notice get the notice period.
 
 ## 1.1.2 (2026-11-19)
 
