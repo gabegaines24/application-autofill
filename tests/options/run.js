@@ -1,16 +1,12 @@
-// Options-page tests in headless Edge: the real options.html with a chrome.* stub (stub.js, seeded per scenario) and
-// a driver (driver.js) that clicks through the setup guide, the PDF uploads and the Clear fields dialog, and reports
-// PASS / FAIL lines. Run by tests/run.ps1; by hand:
-//
-//   node tests/options/run.js                       the working tree
-//   node tests/options/run.js --tree <folder>       another tree's options page (e.g. tests/.out/before, HEAD)
-//   node tests/options/run.js --only clear          scenarios whose name starts with "clear"
-//
-// The page is served over http://127.0.0.1 (a loopback-only server for the test, closed at the end), not file://:
-// pdf.js is an ES module, and module scripts don't load from file:// (origin null), while an extension page has a
-// real origin. stub.js, driver.js and the fake PDFs always come from this folder. Exit 1 on any FAIL.
+// Options-page tests use a headless Chrome/Edge browser, a chrome.* stub (stub.js), and a scenario driver.
+//   node tests/options/run.js [--only clear]
+//   BROWSER_PATH=/path/to/chrome node tests/options/run.js
+//   node tests/options/run.js --tree <folder>
+// The page uses a loopback server because pdf.js is an ES module and cannot load from file://.
+// stub.js, driver.js and fake PDFs always come from this folder. Exit 1 on any FAIL.
 const http = require("http");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 
@@ -27,9 +23,16 @@ const only = arg("--only") || "";
 const dump = arg("--dump");
 const SCENARIOS = dump ? ["dump"] : ["empty", "api-only", "filled", "resume", "skipped", "pdf", "pdf-old", "next", "done", "clear-default", "clear-ticked", "clear-cancel", "clear-export", "reload-setup", "reload-outside", "leave-warns", "prefill-setup", "prefill-nokey", "prefill-existing", "prefill-links", "autofill-outside", "autofill-setup", "import-empty", "import-replace", "import-cancel"].filter((s) => s.startsWith(only));
 const query = (s) => `s=${encodeURIComponent(s)}` + (s === "dump" ? `&f=${encodeURIComponent(path.relative(repo, path.resolve(dump)).split(path.sep).join("/"))}` : "");
-const edge = [path.join(process.env["ProgramFiles(x86)"] || "", "Microsoft/Edge/Application/msedge.exe"), path.join(process.env.ProgramFiles || "", "Microsoft/Edge/Application/msedge.exe")].find((p) => fs.existsSync(p));
+const browserCandidates = process.platform === "darwin"
+  ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", path.join(os.homedir(), "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"), path.join(os.homedir(), "Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge")]
+  : process.platform === "win32"
+    ? [path.join(process.env["ProgramFiles(x86)"] || "", "Microsoft/Edge/Application/msedge.exe"), path.join(process.env.ProgramFiles || "", "Microsoft/Edge/Application/msedge.exe"), path.join(process.env["ProgramFiles(x86)"] || "", "Google/Chrome/Application/chrome.exe"), path.join(process.env.ProgramFiles || "", "Google/Chrome/Application/chrome.exe"), path.join(process.env.LOCALAPPDATA || "", "Google/Chrome/Application/chrome.exe")]
+    : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/microsoft-edge"];
+const edge = process.env.BROWSER_PATH
+  ? (fs.existsSync(process.env.BROWSER_PATH) ? path.resolve(process.env.BROWSER_PATH) : null)
+  : browserCandidates.find((p) => fs.existsSync(p));
 if (!edge) {
-  console.error("Microsoft Edge not found");
+  console.error(process.env.BROWSER_PATH ? `BROWSER_PATH does not exist: ${process.env.BROWSER_PATH}` : "Chrome or Edge not found. Install a browser or set BROWSER_PATH to its executable.");
   process.exit(1);
 }
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".pdf": "application/pdf", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
@@ -56,7 +59,7 @@ const decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&qu
 
 function runEdge(url, profileDir) {
   return new Promise((resolve) => {
-    const p = spawn(edge, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profileDir}`, "--virtual-time-budget=60000", "--dump-dom", url]);
+    const p = spawn(edge, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profileDir}`, "--virtual-time-budget=180000", "--dump-dom", url]);
     let out = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", () => {});
@@ -66,37 +69,40 @@ function runEdge(url, profileDir) {
 
 (async () => {
   const server = http.createServer(serve);
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const port = server.address().port;
-  const outDir = path.join(repo, "tests", ".out");
-  fs.mkdirSync(outDir, { recursive: true });
-  let pass = 0;
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "application-autofill-options-"));
   let fail = 0;
+  let pass = 0;
   const texts = {}; // the extracted texts (INFO lines) of "pdf" and "pdf-old", compared after the run
-  console.log(`Options-page tests (${path.relative(repo, tree) || "working tree"}):`);
-  for (const s of SCENARIOS) {
-    const dom = await runEdge(`http://127.0.0.1:${port}/options.html?${query(s)}`, path.join(outDir, `edge-options-${s}`));
-    const m = dom.match(/@@BEGIN\r?\n([\s\S]*?)\r?\n?@@END/);
-    const lines = m ? decode(m[1]).split(/\r?\n/).filter(Boolean) : ["FAIL no report (the page never finished; a script error?)"];
-    // A dump holds your own data: printed only, never written to tests/.out.
-    if (s !== "dump") fs.writeFileSync(path.join(outDir, `options-${s}.txt`), lines.join("\n") + "\n");
-    // INFO lines (the extracted texts) are printed for a dump, or when the scenario failed.
-    const failed = lines.some((l) => !l.startsWith("PASS") && !l.startsWith("INFO"));
-    if (s === "pdf" || s === "pdf-old") texts[s] = lines.filter((l) => l.startsWith("INFO") && !l.startsWith("INFO removed")).join("\n");
-    for (const l of lines) {
-      if (l.startsWith("PASS")) pass++;
-      else if (!l.startsWith("INFO")) fail++;
-      if (!l.startsWith("INFO") || failed || s === "dump") console.log(`  ${s}: ${l}`);
+  try {
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const port = server.address().port;
+    console.log(`Options-page tests (${path.relative(repo, tree) || "working tree"}):`);
+    for (const s of SCENARIOS) {
+      const dom = await runEdge(`http://127.0.0.1:${port}/options.html?${query(s)}`, path.join(outDir, `edge-options-${s}`));
+      const m = dom.match(/@@BEGIN\r?\n([\s\S]*?)\r?\n?@@END/);
+      const lines = m ? decode(m[1]).split(/\r?\n/).filter(Boolean) : ["FAIL no report (the page never finished; a script error?)"];
+      // A dump holds your own data: printed only, never written to tests/.out.
+      if (s !== "dump") fs.writeFileSync(path.join(outDir, `options-${s}.txt`), lines.join("\n") + "\n");
+      // INFO lines (the extracted texts) are printed for a dump, or when the scenario failed.
+      const failed = lines.some((l) => !l.startsWith("PASS") && !l.startsWith("INFO"));
+      if (s === "pdf" || s === "pdf-old") texts[s] = lines.filter((l) => l.startsWith("INFO") && !l.startsWith("INFO removed")).join("\n");
+      for (const l of lines) {
+        if (l.startsWith("PASS")) pass++;
+        else if (!l.startsWith("INFO")) fail++;
+        if (!l.startsWith("INFO") || failed || s === "dump") console.log(`  ${s}: ${l}`);
+      }
     }
+    // An older Chrome (the pdf-old scenario, newer built-ins deleted) must extract exactly the same text from both PDFs.
+    if (texts.pdf != null && texts["pdf-old"] != null) {
+      const same = texts.pdf === texts["pdf-old"] && /resume text/.test(texts.pdf) && /LinkedIn text/.test(texts.pdf);
+      if (same) pass++;
+      else fail++;
+      console.log(`  pdf-old: ${same ? "PASS" : "FAIL"} both PDFs extract identically with the newer built-ins removed (${texts.pdf.length} / ${texts["pdf-old"].length} characters of INFO text)`);
+    }
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(outDir, { recursive: true, force: true });
   }
-  // An older Chrome (the pdf-old scenario, newer built-ins deleted) must extract exactly the same text from both PDFs.
-  if (texts.pdf != null && texts["pdf-old"] != null) {
-    const same = texts.pdf === texts["pdf-old"] && /resume text/.test(texts.pdf) && /LinkedIn text/.test(texts.pdf);
-    if (same) pass++;
-    else fail++;
-    console.log(`  pdf-old: ${same ? "PASS" : "FAIL"} both PDFs extract identically with the newer built-ins removed (${texts.pdf.length} / ${texts["pdf-old"].length} characters of INFO text)`);
-  }
-  server.close();
   console.log(fail ? `Options-page tests: ${fail} failed, ${pass} passed` : `Options-page tests: all ${pass} passed`);
   process.exit(fail ? 1 : 0);
 })();
