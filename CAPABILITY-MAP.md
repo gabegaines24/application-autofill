@@ -8,7 +8,7 @@ Fork Nusy's extension to fill application forms in the user's current Chrome tab
 
 - Never automate final submission or navigation. Keep iCIMS résumé upload manual because its file-change handler can submit the form.
 - Keep model calls off by default and gate every provider path, including secondary mappers and classifiers.
-- The default workflow uses the local profile and learned answers. Keep inherited Anthropic requests off until explicit opt-in. Use ChatGPT manually, review drafts, and paste approved text into application fields. With Learn enabled, Workday records eligible answers as entered; other supported forms capture edits on submit/pagehide. New entries wait for review unless the explicit no-review setting is enabled. Options cannot add answers directly.
+- The default workflow uses the local profile and learned answers. Keep inherited Anthropic requests off until explicit opt-in. Use ChatGPT manually, review drafts, and paste approved text into application fields. With Learn enabled, Workday records eligible answers as entered; other supported form portals, except YC's note-only flow, capture edits on submit/pagehide. New entries wait for review unless the explicit no-review setting is enabled. Options cannot add answers directly.
 - Defer API-based drafting. If the user later approves it, keep `OPENAI_API_KEY` on a local companion service, never in extension storage, page code, or Git. Request optional access to `http://127.0.0.1/*` only when the user enables AI. Only the extension service worker may call a fixed loopback route; validate messages and require a separate local bearer token.
 - An approved OpenAI API integration sends selected prompt context to OpenAI. API content is not used for training by default, but abuse-monitoring logs may retain content for up to 30 days. Responses `store: false` prevents application-state retention; it does not remove abuse-monitoring retention.
 - Validate future model output before filling. Draft only from user-confirmed facts; leave unsupported claims blank. Respect application rules that prohibit AI-generated answers.
@@ -19,7 +19,7 @@ Fork Nusy's extension to fill application forms in the user's current Chrome tab
 | Module ID | Responsibility | Depends on |
 |---|---|---|
 | `form-safety` | Disable model calls by default; gate every model path; keep iCIMS résumé upload manual; preserve manual final submission | Existing extension |
-| `manual-answer-bank` | Use local profile and learned answers; paste reviewed ChatGPT drafts into application fields; learn eligible Workday edits at answer time and other supported-form edits on submit/pagehide for review | `form-safety` |
+| `manual-answer-bank` | Use local profile and learned answers; paste reviewed ChatGPT drafts into application fields; learn eligible Workday edits at answer time and other supported-form edits on submit/pagehide, excluding YC's note-only flow; review new answers by default unless no-review setting is enabled | `form-safety` |
 | `portable-tests` | Verify synthetic profiles and fake ATS pages with the portable browser runner | `form-safety` |
 | `optional-openai-bridge` | Future only: local service holds the API key and forwards approved requests through a fixed route, optional loopback permission, and separate local token | `form-safety`; explicit API approval |
 | `truthful-drafts` | Future only: add career-neutral OpenAI drafts with factual limits, policy checks, and review markings | `optional-openai-bridge` |
