@@ -933,11 +933,7 @@
           for (const previous of asks) {
             const f = currentByKey.get(previous.key) || previous;
             const controls = f.group || [f.ctrl];
-            if (!f.c.isConnected || !controls.some((control) => control?.isConnected)) {
-              previous.done = true;
-              f.done = true;
-              continue;
-            }
+            if (!f.c.isConnected || !controls.some((control) => control?.isConnected)) continue;
             if (A.isFilled(f)) {
               previous.done = true;
               f.done = true;
@@ -1338,7 +1334,22 @@
       AAF.setStep("Looking for follow-up questions");
       await lateReveal("after Claude");
       const markLeft = () => {
-        for (const f of questions) if (!f.done && !f.markedNeeds) { mark(f, "needs"); stats.needs++; f.markedNeeds = true; }
+        const currentByKey = new Map(scan().map((field) => [field.key, field]));
+        for (const previous of questions) {
+          if (previous.done || previous.markedNeeds) continue;
+          const f = currentByKey.get(previous.key) || previous;
+          const controls = f.group || [f.ctrl];
+          if (!f.c.isConnected || !controls.some((control) => control?.isConnected)) continue;
+          if (A.isFilled(f)) {
+            previous.done = true;
+            f.done = true;
+            continue;
+          }
+          mark(f, "needs");
+          stats.needs++;
+          previous.markedNeeds = true;
+          f.markedNeeds = true;
+        }
       };
       markLeft();
 
