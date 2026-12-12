@@ -995,6 +995,7 @@ gem-learn-reuse :: Why do you want to work here? => = "I want to build trading t
 icims-resume-guard :: resume => {"value":"","files":0,"events":0}
 icims-resume-guard :: continuation fills => 0
 ashby-classifier-fail-closed :: What is your favorite color? => = "Green" mark=-
+ashby-classifier-fail-closed :: What is your favorite food? => = null mark=-
 ashby-classifier-fail-closed :: !LOG => TEST ASK_AI SENT
 ashby-classifier-fail-closed :: !LOG => need you 1
 ashby-classifier-incomplete :: What is your favorite color? => = "" mark=needs

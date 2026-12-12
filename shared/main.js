@@ -928,11 +928,16 @@
             : Array.isArray(categories)
               ? "question classifier returned incomplete or invalid categories"
               : "question classifier unavailable (no categories in reply)";
-          dbg(`${failure}; ${asks.length} question${asks.length === 1 ? "" : "s"} left for you, not sent to Claude`);
+          dbg(`${failure}; ${asks.length} question${asks.length === 1 ? "" : "s"} not sent to Claude`);
           const currentByKey = new Map(scan().map((field) => [field.key, field]));
           for (const previous of asks) {
             const f = currentByKey.get(previous.key) || previous;
-            if (!f.c.isConnected) continue;
+            const controls = f.group || [f.ctrl];
+            if (!f.c.isConnected || !controls.some((control) => control?.isConnected)) {
+              previous.done = true;
+              f.done = true;
+              continue;
+            }
             if (A.isFilled(f)) {
               previous.done = true;
               f.done = true;

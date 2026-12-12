@@ -51,6 +51,7 @@ window.chrome = {
           replacement.value = "Green";
           field.replaceWith(replacement);
           replacement.dispatchEvent(new Event("input", { bubbles: true }));
+          document.querySelector("#favorite-food").remove();
           resolve({ error: "simulated classifier outage" });
         }, 50));
       }
@@ -78,6 +79,10 @@ window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
       <label class="ashby-application-form-question-title" for="favorite-color">What is your favorite color?</label>
       <input class="ashby-application-form-input-text" id="favorite-color" name="favorite-color" type="text">
     </div>
+    <div class="ashby-application-form-field-entry" data-field-path="favorite-food">
+      <label class="ashby-application-form-question-title" for="favorite-food">What is your favorite food?</label>
+      <input class="ashby-application-form-input-text" id="favorite-food" name="favorite-food" type="text">
+    </div>
   </div>
 </div>
 <button id="submit" type="submit">Submit Application</button>
@@ -90,7 +95,7 @@ setTimeout(async () => {
   const fields = [...document.querySelectorAll("[data-field-path]")].map((e) => {
     const label = e.querySelector("label").textContent.trim();
     const c = e.querySelector("input");
-    return label + " = " + JSON.stringify(c.value) + " mark=" + (e.dataset.wdaf || "-");
+    return label + " = " + JSON.stringify(c?.value ?? null) + " mark=" + (e.dataset.wdaf || "-");
   });
   document.getElementById("out").textContent = "@@BEGIN\n" + [
     "STATS " + JSON.stringify(stats),
