@@ -47,8 +47,10 @@ window.chrome = {
         window.__classify = msg.questions;
         return new Promise((resolve) => setTimeout(() => {
           const field = document.querySelector("#favorite-color");
-          field.value = "Green";
-          field.dispatchEvent(new Event("input", { bubbles: true }));
+          const replacement = field.cloneNode(true);
+          replacement.value = "Green";
+          field.replaceWith(replacement);
+          replacement.dispatchEvent(new Event("input", { bubbles: true }));
           resolve({ error: "simulated classifier outage" });
         }, 50));
       }

@@ -929,14 +929,19 @@
               ? "question classifier returned incomplete or invalid categories"
               : "question classifier unavailable (no categories in reply)";
           dbg(`${failure}; ${asks.length} question${asks.length === 1 ? "" : "s"} left for you, not sent to Claude`);
-          for (const f of asks) {
+          const currentByKey = new Map(scan().map((field) => [field.key, field]));
+          for (const previous of asks) {
+            const f = currentByKey.get(previous.key) || previous;
+            if (!f.c.isConnected) continue;
             if (A.isFilled(f)) {
+              previous.done = true;
               f.done = true;
               dbg(`filled while question classifier was running, kept it: ${f.label.slice(0, 80)}`);
               continue;
             }
             mark(f, "needs");
             stats.needs++;
+            previous.markedNeeds = true;
             f.markedNeeds = true;
           }
           return [];
