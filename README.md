@@ -24,9 +24,10 @@ There is no build step: after pulling changes, click the reload icon on the exte
 ## Setup
 1. **Optional Anthropic API.** Requests are off by default. To use this feature, enable Anthropic requests in Options or the popup and add your own Anthropic API key. Requests go directly from this browser to Anthropic; without the toggle and key, no provider request is sent.
 2. **ChatGPT is manual.** Use your subscription to draft answers, review them, then paste approved text into application
-   fields yourself. With **Learn** enabled, the extension can save eligible answers when you submit a supported form;
-   new entries wait for review in Options. Options can edit existing learned answers but cannot add one directly. This
-   extension has no ChatGPT or OpenAI API integration. A ChatGPT subscription does not cover API usage.
+   fields yourself. With **Learn** enabled, Workday can learn eligible answers as you enter them; other supported
+   application forms can learn eligible edits on submit or page exit. New entries wait for review in Options unless
+   "Reuse learned answers without review" is enabled. Options can edit existing learned answers but cannot add one
+   directly. This extension has no ChatGPT or OpenAI API integration. A ChatGPT subscription does not cover API usage.
 3. **Fill your profile in Options**: contact details, work experience, education (with the degree wordings and school aliases portals use), work authorization and other fixed answers, how you heard about jobs, office locations you can commute to, optional EEO answers, and materials for drafts (resume text, LinkedIn text, notes, projects to highlight). Supported portals can receive your resume file during autofill; iCIMS resume upload remains manual.
 4. Export a JSON backup from Options. It includes profile text and materials, settings, and learned answers, but omits
    the API key, saved resume file, caches, and Recently deleted answers. Re-upload the resume file after restoring.
@@ -38,8 +39,9 @@ On an application page, click the floating **Autofill page** button, the toolbar
 
 ## How it decides
 1. **Profile and rules first.** Contact fields, education, work history, and a long list of fixed-answer rules (work authorization, sponsorship, age, relocation and office attendance from the job's location, clearance, how you heard, graduation dates, ...) answer from your Options. A rule that matches either answers or leaves the field yellow and says why in the console; it never hands the question on silently.
-2. **Learned answers.** With **Learn** enabled, eligible answers you enter on supported forms are saved as pending
-   review after submission, then reused after approval.
+2. **Learned answers.** With **Learn** enabled, Workday records eligible answers as you enter them; other supported
+   forms save eligible edits on submit or page exit. New entries wait for review unless the no-review setting is on;
+   approved answers can be reused.
 3. **Optional Anthropic answers and classification.** The classifier receives question text and input type for unanswered
    questions that local rules do not resolve; it receives no answer values or options. Complete results may route
    questions to answers or drafts; classifier errors or incomplete results leave questions for you. The toggle is off

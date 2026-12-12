@@ -2,7 +2,7 @@
 
 ## Decision
 
-Use the fork for fast, local form filling. Use the ChatGPT subscription manually for custom drafts, then paste reviewed answers into application fields. With Learn enabled, supported submissions can add eligible answers for review in Options; Options cannot add answers directly. Do not automate ChatGPT's web UI. Defer OpenAI API integration until a pilot proves it is needed and the user approves separate API billing.
+Use the fork for fast, local form filling. Use the ChatGPT subscription manually for custom drafts, then paste reviewed answers into application fields. With Learn enabled, Workday captures eligible answers as entered; other supported forms capture eligible edits on submit or page exit. New entries wait for review unless the explicit no-review setting is enabled. Options cannot add answers directly. Do not automate ChatGPT's web UI. Defer OpenAI API integration until a pilot proves it is needed and the user approves separate API billing.
 
 The inherited Anthropic integration is not the ChatGPT workflow. Keep it off by default, clearly label its provider and data transfer, and block every request path when its setting is off.
 
@@ -13,7 +13,7 @@ Fill supported application fields from user-confirmed local profile data in the 
 ## User flow
 
 1. Set up the local profile, résumé, and reusable answers with synthetic tests first.
-2. For tailored narrative answers, the user may draft with ChatGPT separately, review the draft, and paste approved text into the application field. With Learn enabled, eligible answers enter the local answer bank only after supported form submission, then wait for review in Options.
+2. For tailored narrative answers, the user may draft with ChatGPT separately, review the draft, and paste approved text into the application field. With Learn enabled, Workday answers can be learned as entered; other supported forms learn eligible edits on submit or page exit. New entries wait in Options for review unless the no-review setting is enabled.
 3. On a supported ATS application page, the user starts a fill. The extension fills deterministic matches and clearly marks unknown or review-required fields.
 4. On iCIMS, the user uploads the résumé manually. After any portal reload, the user starts a fresh fill. Other supported ATS résumé-upload behavior stays unchanged.
 5. The user handles page navigation, resolves unknown fields, reviews every value, and submits manually.
