@@ -82,9 +82,12 @@ function checkExpected(outcomes) {
     const text = outcomes.get(fixture);
     if (text == null) { failed++; console.error(`EXPECT FAIL ${fixture} : the fixture didn't run`); continue; }
     const lines = text.split(/\r?\n/);
-    if (start === "!LOG") {
+    if (start === "!LOG" || start === "LOG") {
       const hit = lines.find((l) => l.startsWith("LOG ") && l.includes(want));
-      if (hit) { failed++; console.error(`EXPECT FAIL ${fixture} :: no log line with "${want}"\n   got: ${hit}`); }
+      if ((start === "!LOG" && hit) || (start === "LOG" && !hit)) {
+        failed++;
+        console.error(`EXPECT FAIL ${fixture} :: ${start === "!LOG" ? "no " : ""}log line with "${want}"${hit ? `\n   got: ${hit}` : ""}`);
+      }
       continue;
     }
     const hit = lines.find((l) => l.startsWith(`FIELD ${start}`));

@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Software Engineer @ Testco</title>
+<style>
+  body { font: 14px sans-serif; }
+  .ashby-application-form-field-entry { margin: 10px 0; position: relative; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: { firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100", answers: {}, api: { key: "test-key", model: "stub" } },
+  settings: { useAI: true, learn: false, threshold: 0.75, drafts: false },
+  learned: [],
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    id: "test-extension",
+    onMessage: { addListener: (fn) => (onMsg = fn) },
+    sendMessage: async (msg) => {
+      if (msg.type === "CLASSIFY_ASK") return { model: "stub-haiku", categories: [] };
+      if (msg.type === "ASK_AI") {
+        window.__aiPayload = msg.questions;
+        console.log("[autofill]", "TEST ASK_AI SENT", JSON.stringify(msg.questions));
+        return { model: "stub-haiku", answers: msg.questions.map((q) => ({ id: q.id, answer: "Blue", confidence: 1 })) };
+      }
+      return {};
+    },
+  },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<h1>Software Engineer</h1>
+<div class="ashby-application-form-container">
+  <div class="ashby-application-form-section-container">
+    <div class="ashby-application-form-field-entry" data-field-path="_systemfield_name">
+      <label class="ashby-application-form-question-title" for="_systemfield_name">Name</label>
+      <input class="ashby-application-form-input-text" id="_systemfield_name" name="_systemfield_name" type="text">
+    </div>
+    <div class="ashby-application-form-field-entry" data-field-path="favorite-color">
+      <label class="ashby-application-form-question-title" for="favorite-color">What is your favorite color?</label>
+      <input class="ashby-application-form-input-text" id="favorite-color" name="favorite-color" type="text">
+    </div>
+  </div>
+</div>
+<button id="submit" type="submit">Submit Application</button>
+<pre id="out"></pre>
+<!--SCRIPTS-->
+<script>
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const fields = [...document.querySelectorAll("[data-field-path]")].map((e) => {
+    const label = e.querySelector("label").textContent.trim();
+    const c = e.querySelector("input");
+    return label + " = " + JSON.stringify(c.value) + " mark=" + (e.dataset.wdaf || "-");
+  });
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats),
+    "AI " + JSON.stringify((window.__aiPayload || []).map((q) => q.question)),
+    ...window.__errors.map((e) => "ERR " + e),
+    ...window.__logs.map((l) => "LOG " + l),
+    ...fields.map((f) => "FIELD " + f),
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>

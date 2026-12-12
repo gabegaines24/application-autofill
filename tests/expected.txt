@@ -994,3 +994,10 @@ gem-learn-reuse :: Have you ever been subject to disciplinary action at work? =>
 gem-learn-reuse :: Why do you want to work here? => = "I want to build trading tools with a small team, as I did on the data pipeline at Northwind." mark=review
 icims-resume-guard :: resume => {"value":"","files":0,"events":0}
 icims-resume-guard :: continuation fills => 0
+ashby-classifier-fail-closed :: What is your favorite color? => = "Green" mark=-
+ashby-classifier-fail-closed :: What is your favorite food? => = null mark=-
+ashby-classifier-fail-closed :: What is your favorite drink? => = "" mark=needs
+ashby-classifier-fail-closed :: !LOG => TEST ASK_AI SENT
+ashby-classifier-fail-closed :: LOG => result: filled 1, kept 0, need you 1, double-check 0 (drafts 0)
+ashby-classifier-incomplete :: What is your favorite color? => = "" mark=needs
+ashby-classifier-incomplete :: !LOG => TEST ASK_AI SENT
