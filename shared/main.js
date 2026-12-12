@@ -899,8 +899,8 @@
       // Classification before Claude: every question no rule answered goes through one Haiku classifier (background.js
       // CLASSIFY_ASK) into a rule category. Only "other" is asked of Claude; "open-ended" is drafted; a category with
       // a profile setting uses it (work authorization, sponsorship, relocation, military / government history: the
-      // value goes through the meaning mapper); every other category stays yellow, never Claude. Classifier
-      // unavailable: every question goes to Claude as before. Returns the questions still to ask.
+      // value goes through the meaning mapper); every other category stays yellow, never Claude.
+      // An unavailable or incomplete classifier leaves unanswered questions yellow; only complete results route.
       const classifyAsks = async (asks, drafts) => {
         let res;
         try {
@@ -909,11 +909,38 @@
           if (e instanceof AAF.Cancelled) throw e;
           res = { error: e.message };
         }
-        if (!Array.isArray(res?.categories)) {
-          dbg(`${/rejected the request/.test(res?.error || "") ? `question classifier: ERROR ${res.error} (fix this: every question goes to Claude until it works)` : `question classifier unavailable (${res?.error || "no categories in the reply"})`}; ${asks.length} question${asks.length === 1 ? "" : "s"} go to Claude`);
-          return asks;
+        const categories = res?.categories;
+        const cat = new Map();
+        let malformed = !Array.isArray(categories) || !!res?.error;
+        if (!malformed) {
+          for (const x of categories) {
+            if (!Number.isInteger(x?.id) || x.id < 0 || x.id >= asks.length || cat.has(x.id) || typeof x?.category !== "string" || !x.category.trim()) {
+              malformed = true;
+              break;
+            }
+            cat.set(x.id, x.category);
+          }
+          if (cat.size !== asks.length) malformed = true;
         }
-        const cat = new Map(res.categories.map((x) => [x.id, x.category]));
+        if (malformed) {
+          const failure = res?.error
+            ? `question classifier error (${res.error})`
+            : Array.isArray(categories)
+              ? "question classifier returned incomplete or invalid categories"
+              : "question classifier unavailable (no categories in reply)";
+          dbg(`${failure}; ${asks.length} question${asks.length === 1 ? "" : "s"} left for you, not sent to Claude`);
+          for (const f of asks) {
+            if (A.isFilled(f)) {
+              f.done = true;
+              dbg(`filled while question classifier was running, kept it: ${f.label.slice(0, 80)}`);
+              continue;
+            }
+            mark(f, "needs");
+            stats.needs++;
+            f.markedNeeds = true;
+          }
+          return [];
+        }
         const a = p.answers || {};
         // Where every category goes (the rules run first with the category and options, then this setting):
         //   work authorization -> the work-authorization rules, then Options "Authorized to work" (meaning mapper)
@@ -949,7 +976,7 @@
         const ask = [];
         const counts = {};
         for (const [id, f] of asks.entries()) {
-          const c = cat.get(id) || "other";
+          const c = cat.get(id);
           counts[c] = (counts[c] || 0) + 1;
           if (c === "other") {
             ask.push(f);

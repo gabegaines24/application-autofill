@@ -67,6 +67,7 @@ window.chrome = {
   runtime: { id: "test-extension",
     onMessage: { addListener: (fn) => (onMsg = fn) },
     sendMessage: async (msg) => {
+      if (msg.type === "CLASSIFY_ASK") return { model: "stub-haiku", categories: msg.questions.map((q) => ({ id: q.id, category: "other" })) };
       if (msg.type === "DRAFT") {
         window.__draft = msg;
         return { model: "stub-draft-model", included: { linkedinChars: 0, resumeChars: 0, notesChars: 0, descriptionChars: (msg.job.description || "").length }, answers: msg.questions.map((q) => ({ id: q.id, answer: "I built a small tool that fills forms from a saved profile." + (q.asksForLink ? "\nhttps://github.com/test" : ""), project: "Form tool" })) };
