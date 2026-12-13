@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Oracle Candidate Experience Application</title>
+<style>
+  body { font: 14px sans-serif; }
+  .standard-apply-flow { max-width: 640px; }
+  .input-row { margin: 10px 0; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    city: "Springfield", state: "New York", answers: {}, api: {},
+  },
+  settings: { useAI: false, learn: false, drafts: false, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "resume-test.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<div class="standard-apply-flow">
+  <form class="apply-flow__content">
+    <div class="input-row"><label for="first_name">First Name</label><input id="first_name" name="firstName" type="text"></div>
+    <div class="input-row"><label for="email">Email</label><input id="email" name="email" type="email"></div>
+    <div class="input-row"><label for="resume">Resume</label><input id="resume" name="resume" type="file"><span class="file-name"></span></div>
+  </form>
+</div>
+<pre id="out"></pre>
+<!--SCRIPTS-->
+<script>
+document.getElementById("resume").addEventListener("change", () => {
+  document.querySelector(".file-name").textContent = document.getElementById("resume").files[0]?.name || "";
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const fields = [...document.querySelectorAll(".input-row")].map((w) => {
+    const label = w.querySelector("label")?.textContent.trim() || "";
+    const input = w.querySelector("input");
+    const value = input?.type === "file" ? "file:" + (input.files[0]?.name || "") : input?.value || "";
+    return label + " = " + JSON.stringify(value) + " mark=" + (w.dataset.wdaf || "-");
+  });
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats),
+    ...window.__errors.map((e) => "ERR " + e),
+    ...window.__logs.map((l) => "LOG " + l),
+    ...fields.map((f) => "FIELD " + f),
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>

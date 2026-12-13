@@ -1001,3 +1001,6 @@ ashby-classifier-fail-closed :: !LOG => TEST ASK_AI SENT
 ashby-classifier-fail-closed :: LOG => result: filled 1, kept 0, need you 1, double-check 0 (drafts 0)
 ashby-classifier-incomplete :: What is your favorite color? => = "" mark=needs
 ashby-classifier-incomplete :: !LOG => TEST ASK_AI SENT
+# Oracle Candidate Experience: native profile controls and resume field.
+oracle-detect :: First Name => = "Test"
+oracle-detect :: Resume => file:resume-test.pdf
