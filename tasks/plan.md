@@ -52,7 +52,7 @@ Do not promise portal support from host matching alone. Mark fixture-only suppor
   - Files likely touched: `manifest.json`, `adapters/oracle.js`, `tests/fixtures/oracle-detect.html`, `tests/expected.txt`.
   - Estimated scope: Small.
 
-- [ ] **Task 2: Discover Oracle application fields.**
+- [x] **Task 2: Discover Oracle application fields.**
   - Acceptance: fixture discovery returns labels, required state, field type, and current value for native text, email, phone, textarea, radio, checkbox, select, and resume controls; unrelated job-page controls are excluded.
   - Verification: focused Oracle fixture regression test.
   - Dependencies: Task 1.

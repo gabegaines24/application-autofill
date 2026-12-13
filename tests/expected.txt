@@ -1004,3 +1004,14 @@ ashby-classifier-incomplete :: !LOG => TEST ASK_AI SENT
 # Oracle Candidate Experience: native profile controls and resume field.
 oracle-detect :: First Name => = "Test"
 oracle-detect :: Resume => file:resume-test.pdf
+# Oracle Candidate Experience: shared native controls and resume-only upload.
+oracle-application :: First Name => = "Test"
+oracle-application :: Email => = "test@example.com"
+oracle-application :: Phone => = "6465550100"
+oracle-application :: Additional notes => = "" mark=needs
+oracle-application :: Are you authorized to work in the United States? => = "Yes" mark=review
+oracle-application :: Country => = "Select one" mark=needs
+oracle-application :: Are you comfortable working with distributed systems? => = false mark=needs
+oracle-application :: Resume => = "file:resume-test.pdf"
+oracle-application :: Cover Letter => = "file:"
+oracle-application :: LOG => fields found: 9

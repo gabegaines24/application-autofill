@@ -25,12 +25,8 @@
   };
   const isCandidateExperience = () => ORACLE_HOST.test(location.hostname) && CANDIDATE_PATH.test(location.pathname);
   const fileText = (input) => {
-    let el = input;
-    let text = `${input.id || ""} ${input.name || ""} ${input.getAttribute("data-testid") || ""}`;
-    for (let i = 0; el && el !== document.body && i < 6; i++, el = el.parentElement) {
-      text += ` ${el.innerText || el.textContent || ""}`;
-    }
-    return text;
+    const box = input.closest("fieldset, .input-row, [data-automation-id*='file'], [class*='file']") || input.parentElement;
+    return `${input.id || ""} ${input.name || ""} ${input.getAttribute("data-testid") || ""} ${box?.innerText || box?.textContent || ""}`;
   };
 
   AAF.adapters.oracle = AAF.makeFormAdapter({

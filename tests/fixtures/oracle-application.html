@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Oracle Candidate Experience Application</title>
+<style>
+  body { font: 14px sans-serif; }
+  .standard-apply-flow { max-width: 680px; }
+  .input-row { margin: 10px 0; }
+  .file-name { margin-left: 8px; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    city: "Springfield", state: "New York", answers: { workAuth: "Yes", sponsorship: "No" }, api: {},
+  },
+  settings: { useAI: false, learn: false, drafts: false, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "resume-test.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<input id="job-search" aria-label="Search jobs" type="search">
+<div class="standard-apply-flow">
+  <form class="apply-flow__content">
+    <div class="input-row"><label for="first_name">First Name *</label><input id="first_name" name="firstName" type="text" required></div>
+    <div class="input-row"><label for="email">Email *</label><input id="email" name="email" type="email" required></div>
+    <div class="input-row"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+    <div class="input-row"><label for="notes">Additional notes *</label><textarea id="notes" name="notes" required></textarea></div>
+    <div class="input-row"><fieldset><legend>Are you authorized to work in the United States? *</legend>
+      <label><input type="radio" name="workAuth" value="Yes">Yes</label>
+      <label><input type="radio" name="workAuth" value="No">No</label>
+    </fieldset></div>
+    <div class="input-row"><label for="country">Country *</label><select id="country" name="country" required>
+      <option value="">Select one</option><option value="us">United States</option><option value="ca">Canada</option>
+    </select></div>
+    <div class="input-row"><label for="unknown_check">Are you comfortable working with distributed systems? *</label><input id="unknown_check" name="unknownCheck" type="checkbox" required></div>
+    <div class="input-row"><label for="resume">Resume *</label><input id="resume" name="resume" type="file"><span class="file-name"></span></div>
+    <div class="input-row"><label for="cover_letter">Cover Letter</label><input id="cover_letter" name="coverLetter" type="file"></div>
+  </form>
+</div>
+<pre id="out"></pre>
+<!--SCRIPTS-->
+<script>
+document.getElementById("resume").addEventListener("change", () => {
+  document.querySelector("#resume").parentElement.querySelector(".file-name").textContent = document.getElementById("resume").files[0]?.name || "";
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const fields = [...document.querySelectorAll(".input-row")].map((w) => {
+    const label = w.querySelector("label, legend")?.textContent.trim() || "";
+    const input = w.querySelector("input, select, textarea");
+    let value = "";
+    if (input?.type === "file") value = "file:" + (input.files[0]?.name || "");
+    else if (input?.type === "checkbox") value = input.checked;
+    else if (input?.type === "radio") value = w.querySelector("input[type=radio]:checked")?.value || "";
+    else if (input?.tagName === "SELECT") value = input.selectedOptions[0]?.text || "";
+    else value = input?.value || "";
+    return label + " = " + JSON.stringify(value) + " mark=" + (w.dataset.wdaf || "-");
+  });
+  document.getElementById("out").textContent = "@@BEGIN\n" + [
+    "STATS " + JSON.stringify(stats),
+    ...window.__errors.map((e) => "ERR " + e),
+    ...window.__logs.map((l) => "LOG " + l),
+    ...fields.map((f) => "FIELD " + f),
+  ].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>
