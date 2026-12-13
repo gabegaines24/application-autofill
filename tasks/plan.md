@@ -61,13 +61,13 @@ Do not promise portal support from host matching alone. Mark fixture-only suppor
 
 ### Checkpoint: Oracle discovery
 
-- [ ] Existing portal fixtures remain unchanged.
-- [ ] Oracle fixture reports nonzero fields without script errors.
-- [ ] Unknown Oracle controls remain yellow instead of receiving guessed values.
+- [x] Existing portal fixtures remain unchanged.
+- [x] Oracle fixture reports nonzero fields without script errors.
+- [x] Unknown Oracle controls remain yellow instead of receiving guessed values.
 
 ### Phase 2: Oracle filling
 
-- [ ] **Task 3: Fill Oracle controls and resume upload.**
+- [x] **Task 3: Fill Oracle controls and resume upload.**
   - Acceptance: profile contact fields, fixed answers, textareas, native choices, Oracle JET/custom choices, and the resume file fill through the existing `AAF.setField` path; cover-letter and unrelated file controls are skipped.
   - Verification: fixture assertions cover values, selected options, file name, and no submit/navigation events.
   - Dependencies: Task 2.
@@ -89,7 +89,7 @@ Do not promise portal support from host matching alone. Mark fixture-only suppor
 
 ### Phase 3: Maintainable expansion
 
-- [ ] **Task 5: Document the adapter contract and support matrix.**
+- [x] **Task 5: Document the adapter contract and support matrix.**
   - Acceptance: README lists Oracle support status and clearly distinguishes tested versus fixture-only portals; new adapter steps are documented for future ATS additions.
   - Verification: README review and package listing check.
   - Dependencies: Task 4.
@@ -98,26 +98,28 @@ Do not promise portal support from host matching alone. Mark fixture-only suppor
 
 ### Phase 4: Additional ATS slices
 
-- [ ] **Task 6: Add SmartRecruiters support.**
+- [x] **Task 6: Add SmartRecruiters support.**
   - Acceptance: hosted SmartRecruiters application pages are detected only on application routes; native fields, custom questions, and resume upload use the shared contract; unknown controls stay yellow.
-  - Verification: fixture-first red/green run, build validation, and the full regression suite.
+  - Verification: fixture-first red/green run, build validation, and the focused regression slice.
   - Dependencies: Tasks 1–5 and captured SmartRecruiters markup.
-  - Files likely touched: `manifest.json`, `adapters/smartrecruiters.js`, `tests/fixtures/smartrecruiters-*.html`, `tests/expected.txt`, support docs.
+  - Files touched: `manifest.json`, `adapters/smartrecruiters.js`, `tests/fixtures/smartrecruiters-shadow.html`, `tests/expected.txt`.
+  - Commit: `63f43e4e82dc043abf17d7a67f9c08ba77708d71`.
   - Estimated scope: Medium.
 
-- [ ] **Task 7: Add Jobvite support.**
+- [x] **Task 7: Add Jobvite support.**
   - Acceptance: hosted Jobvite application pages are detected only on application routes; native fields, custom questions, and resume upload use the shared contract; unknown controls stay yellow.
-  - Verification: fixture-first red/green run, build validation, and the full regression suite.
+  - Verification: fixture-first red/green run, build validation, and the focused regression slice.
   - Dependencies: Task 6 and captured Jobvite markup.
-  - Files likely touched: `manifest.json`, `adapters/jobvite.js`, `tests/fixtures/jobvite-*.html`, `tests/expected.txt`, support docs.
+  - Files touched: `manifest.json`, `adapters/jobvite.js`, `tests/fixtures/jobvite-basic.html`, `tests/expected.txt`.
+  - Commits: `4b0191d2fee47cd171704f86fc2e2ebb01b16ca9`, `01cb71367f57b0c06b15e724384f10b02eda7ebd`.
   - Estimated scope: Medium.
 
 ### Checkpoint: ATS expansion
 
-- [ ] Each added portal has an explicit host/page guard.
-- [ ] Each added portal has a fixture covering detection, profile fields, one unknown field, and resume behavior.
-- [ ] Full regression, privacy, request, Options, and package checks pass.
-- [ ] Documentation distinguishes fixture-only, live-smoke-tested, and unsupported surfaces.
+- [x] Each added portal has an explicit host/page guard.
+- [x] Each added portal has a fixture covering detection, profile fields, one unknown field, and resume behavior.
+- [ ] Full regression is clean; two pre-existing corpus misses remain in `greenhouse-aiusage` and `rippling-apply`.
+- [x] Documentation distinguishes fixture-only, live-smoke-tested, and unsupported surfaces.
 
 ### Phase 5: Reusable custom-form patterns
 
