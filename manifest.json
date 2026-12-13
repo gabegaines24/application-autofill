@@ -31,6 +31,8 @@
     "https://jobs.gem.com/*",
     "https://*.icims.com/*",
     "https://*.oraclecloud.com/*",
+    "https://jobs.smartrecruiters.com/*",
+    "https://www.smartr.me/*",
     "https://ats.rippling.com/*",
     "https://apply.workable.com/*",
     "https://api.anthropic.com/*",
@@ -257,6 +259,30 @@
         "shared/job.js",
         "shared/form.js",
         "adapters/oracle.js",
+        "shared/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://jobs.smartrecruiters.com/*",
+        "https://www.smartr.me/*"
+      ],
+      "all_frames": true,
+      "js": [
+        "shared/core.js",
+        "shared/dom.js",
+        "shared/matching.js",
+        "shared/highlights.js",
+        "shared/controls.js",
+        "shared/ui.js",
+        "shared/donetoast.js",
+        "shared/profile.js",
+        "shared/learnrules.js",
+        "shared/prefmap.js",
+        "shared/learning.js",
+        "shared/job.js",
+        "adapters/smartrecruiters.js",
         "shared/main.js"
       ],
       "run_at": "document_idle"

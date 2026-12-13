@@ -1019,3 +1019,12 @@ oracle-application :: LOG => fields found: 9
 oracle-jet :: Country/Region => = "United States"
 oracle-jet :: Are you legally eligible to work in the country? => = "Yes"
 oracle-jet :: How did you hear about us? => = "LinkedIn"
+# SmartRecruiters: profile controls and screening shadow-root controls.
+smartrecruiters-shadow :: Profile First name => = "Test"
+smartrecruiters-shadow :: Profile Last name => = "Applicant"
+smartrecruiters-shadow :: Profile Location => = "Paris, Indiana, US"
+smartrecruiters-shadow :: Profile Phone => = "6465550100"
+smartrecruiters-shadow :: Profile Resume => = "resume-test.pdf"
+smartrecruiters-shadow :: Screen Are you authorized to work in the United States? => = "Yes"
+smartrecruiters-shadow :: Screen Will you now or in the future require sponsorship? => = "No"
+smartrecruiters-shadow :: Next clicks => = 0

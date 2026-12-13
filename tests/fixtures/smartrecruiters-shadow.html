@@ -1,0 +1,161 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>SmartRecruiters One Click fixture</title>
+<style>
+  .hidden { display: none; }
+  .menu.hidden { display: none; }
+  spl-select-option { display: block; }
+  .input-row { margin: 8px 0; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+window.__context = {
+  consent: { consentScopeConfigs: [
+    { scope: "RECRUIT", required: true, label: "You accept the privacy notice.", checkboxRequired: true },
+    { scope: "CRM", required: false, label: "You agree to future offers.", checkboxRequired: true },
+  ] },
+  screeningConfiguration: { questions: [
+    { id: "q-auth", type: "radio", label: "Are you authorized to work in the United States?", required: true, fields: [{ id: "value", label: "Value", type: "radio", required: true, values: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }] }] },
+    { id: "q-sponsor", type: "select", label: "Will you now or in the future require sponsorship?", required: true, fields: [{ id: "value", label: "Value", type: "select", required: true, values: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }] }] },
+    { id: "q-text", type: "text", label: "Additional context", required: false, fields: [{ id: "value", label: "Value", type: "text", required: false, values: [] }] },
+  ] },
+};
+window.__OC_CONTEXT__ = window.__context;
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    city: "Paris", state: "Indiana", country: "United States of America", source: "LinkedIn",
+    answers: { workAuth: "Yes", sponsorship: "No" }, api: {},
+  },
+  settings: { useAI: false, learn: false, drafts: false, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "resume-test.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<div id="profile">
+  <oc-personal-information>
+    <spl-input id="first-name-input" label="First name" required><input id="first-name-input" type="text"></spl-input>
+    <spl-input id="last-name-input" label="Last name" required><input id="last-name-input" type="text"></spl-input>
+    <spl-input id="email-input" label="Email" required><input id="email-input" type="email"></spl-input>
+    <spl-input id="confirm-email-input" label="Confirm your email" required><input id="confirm-email-input" type="email"></spl-input>
+    <oc-location-autocomplete><spl-autocomplete label="City" required><input type="text" role="combobox"><div class="menu"></div></spl-autocomplete></oc-location-autocomplete>
+    <oc-phone-number><spl-phone-field label="Phone number"><input type="tel" aria-label="Phone number"></spl-phone-field></oc-phone-number>
+  </oc-personal-information>
+  <oc-resume-upload><span data-test="section-title">Resume</span><spl-dropzone><input type="file" accept=".pdf"><ul class="c-spl-file-list"></ul></spl-dropzone></oc-resume-upload>
+  <spl-textarea id="hiring-manager-message-input" label="Message to the Hiring Team"><textarea id="hiring-manager-message-input"></textarea></spl-textarea>
+  <oc-nav-first-page><oc-button data-test="footer-next"><button type="button" id="next">Next</button></oc-button></oc-nav-first-page>
+</div>
+<div id="screening" class="hidden">
+  <sr-screening-questions-form><template shadowrootmode="open">
+    <div data-test="question-container"><sr-question-field-radio><spl-radio-group>
+      <spl-radio label="Yes" value="yes" role="radio" aria-checked="false">Yes</spl-radio>
+      <spl-radio label="No" value="no" role="radio" aria-checked="false">No</spl-radio>
+    </spl-radio-group></sr-question-field-radio></div>
+    <div data-test="question-container"><sr-question-field-select><spl-autocomplete id="question_q-sponsor">
+      <input id="question_q-sponsor" type="text" role="combobox"><div class="menu hidden"><spl-select-option value="yes">Yes</spl-select-option><spl-select-option value="no">No</spl-select-option></div>
+    </spl-autocomplete></sr-question-field-select></div>
+    <div data-test="question-container"><sr-question-field-text><spl-input id="question_q-text"><input id="question_q-text" type="text"></spl-input></sr-question-field-text></div>
+  </template></sr-screening-questions-form>
+  <oc-consent>
+    <spl-checkbox data-test="consent-box"><input type="checkbox"> You accept the privacy notice.</spl-checkbox>
+    <spl-checkbox data-test="consent-box"><input type="checkbox"> You agree to future offers.</spl-checkbox>
+  </oc-consent>
+</div>
+<!--SCRIPTS-->
+<script>
+const city = document.querySelector("oc-location-autocomplete input");
+city.addEventListener("input", () => {
+  const menu = document.querySelector("oc-location-autocomplete .menu");
+  menu.innerHTML = "";
+  for (const place of ["Paris, Indiana, US", "Paris, Texas, US"].filter((p) => p.toLowerCase().startsWith(city.value.toLowerCase()))) {
+    const option = document.createElement("spl-select-option");
+    option.textContent = place;
+    option.onclick = () => { city.value = place; menu.innerHTML = ""; };
+    menu.append(option);
+  }
+});
+const tel = document.querySelector("oc-phone-number input");
+tel.addEventListener("input", () => document.querySelector("spl-phone-field").setAttribute("value", JSON.stringify({ internationalFormat: "+" + tel.value.replace(/\D/g, "") })));
+document.querySelector("oc-resume-upload input").addEventListener("change", (e) => {
+  const item = document.createElement("li");
+  item.className = "c-spl-file-list-item-name";
+  item.textContent = e.target.files[0]?.name || "";
+  document.querySelector("oc-resume-upload .c-spl-file-list").append(item);
+});
+const sr = document.querySelector("sr-screening-questions-form").shadowRoot;
+for (const host of sr.querySelectorAll("spl-autocomplete")) {
+  const input = host.querySelector("input"), menu = host.querySelector(".menu");
+  input.addEventListener("focus", () => menu.classList.remove("hidden"));
+  for (const option of host.querySelectorAll("spl-select-option")) option.addEventListener("click", () => {
+    input.value = option.textContent;
+    host.dataset.picked = option.textContent;
+    menu.classList.add("hidden");
+  });
+}
+for (const radio of sr.querySelectorAll("spl-radio")) radio.addEventListener("click", () => {
+  for (const r of radio.parentElement.children) r.setAttribute("aria-checked", String(r === radio));
+});
+window.__showScreening = () => {
+  document.getElementById("profile").classList.add("hidden");
+  document.getElementById("screening").classList.remove("hidden");
+};
+window.__nextClicks = 0;
+document.getElementById("next").addEventListener("click", () => window.__nextClicks++);
+setTimeout(async () => {
+  try {
+    await window.__runFill();
+    window.__showScreening();
+    await window.__runFill();
+  } catch (e) {
+    window.__errors.push("run: " + e.stack);
+  }
+  const srRoot = document.querySelector("sr-screening-questions-form").shadowRoot;
+  const fields = [];
+  const profile = (label, selector) => {
+    const host = document.querySelector(selector);
+    const value = host?.matches?.("input, textarea") ? host.value : host?.querySelector?.("input, textarea")?.value || "";
+    fields.push(`Profile ${label} = ${JSON.stringify(value)}`);
+  };
+  profile("First name", "#first-name-input");
+  profile("Last name", "#last-name-input");
+  profile("Location", "oc-location-autocomplete input");
+  profile("Phone", "oc-phone-number input");
+  fields.push(`Profile Resume = ${JSON.stringify(document.querySelector("oc-resume-upload .c-spl-file-list-item-name")?.textContent || "")}`);
+  const radio = [...srRoot.querySelectorAll("spl-radio")].find((x) => x.getAttribute("aria-checked") === "true");
+  fields.push(`Screen Are you authorized to work in the United States? = ${JSON.stringify(radio?.textContent.trim() || "")}`);
+  fields.push(`Screen Will you now or in the future require sponsorship? = ${JSON.stringify(srRoot.querySelector("#question_q-sponsor input")?.value || "")}`);
+  fields.push(`Next clicks = ${window.__nextClicks}`);
+  document.body.insertAdjacentHTML("beforeend", `<pre id="out">@@BEGIN\n${[...window.__errors.map((e) => "ERR " + e), ...window.__logs.map((l) => "LOG " + l), ...fields.map((f) => "FIELD " + f)].join("\n")}\n@@END</pre>`);
+}, 500);
+</script>
+</body>
+</html>
