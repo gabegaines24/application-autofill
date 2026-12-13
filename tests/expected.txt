@@ -1034,5 +1034,6 @@ jobvite-basic :: Last Name => = "Applicant"
 jobvite-basic :: Email => = "test@example.com"
 jobvite-basic :: Phone => = "6465550100"
 jobvite-basic :: State => = "Indiana"
+jobvite-basic :: Motivation => = "" mark=needs
 jobvite-basic :: Resume => = "resume-test.pdf"
 jobvite-basic :: Full form clicks => = 0

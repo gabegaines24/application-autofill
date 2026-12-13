@@ -65,7 +65,7 @@ window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
         <div class="jv-form-field"><div class="jv-form-field-input JVA_PHONE"><label class="jv-form-field-label" for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div></div>
         <div class="jv-form-field"><div class="jv-form-field-input JVA_NAME"><label class="jv-form-field-label" for="city">City<span class="jv-required-label">*</span></label><input id="city" autocomplete="address-level2" required></div></div>
         <div class="jv-form-field"><div class="jv-form-field-input"><label class="jv-form-field-label" for="state">State<span class="jv-required-label">*</span></label><select id="state" required><option value="">Select an option...</option><option>Indiana</option><option>Illinois</option></select></div></div>
-        <div class="jv-form-field"><div class="jv-form-field-input JVA_NAME"><label class="jv-form-field-label" for="source">How did you hear about this role?<span class="jv-required-label">*</span></label><input id="source" required></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input"><label class="jv-form-field-label" for="motivation">Why do you want to work here?<span class="jv-required-label">*</span></label><textarea id="motivation" required></textarea></div></div>
       </div>
       <button id="full-form" type="button">View Full Application Form</button>
     </div>
@@ -93,6 +93,7 @@ setTimeout(async () => {
     `Email = ${JSON.stringify(value("#email"))}`,
     `Phone = ${JSON.stringify(value("#phone"))}`,
     `State = ${JSON.stringify(value("#state"))}`,
+    `Motivation = ${JSON.stringify(value("#motivation"))} mark=${document.querySelector("#motivation")?.closest(".jv-form-field")?.dataset.wdaf || ""}`,
     `Resume = ${JSON.stringify(document.querySelector(".jv-file-list .jv-file")?.textContent || "")}`,
     `Full form clicks = ${window.__fullClicks}`,
   ];
