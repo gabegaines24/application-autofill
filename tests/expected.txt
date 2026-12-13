@@ -1015,3 +1015,7 @@ oracle-application :: Are you comfortable working with distributed systems? => =
 oracle-application :: Resume => = "file:resume-test.pdf"
 oracle-application :: Cover Letter => = "file:"
 oracle-application :: LOG => fields found: 9
+# Oracle Candidate Experience: JET controls and portal-specific custom selections.
+oracle-jet :: Country/Region => = "United States"
+oracle-jet :: Are you legally eligible to work in the country? => = "Yes"
+oracle-jet :: How did you hear about us? => = "LinkedIn"

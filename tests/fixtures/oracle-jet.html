@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Oracle Candidate Experience JET controls</title>
+<style>
+  body { font: 14px sans-serif; }
+  .apply-flow__content { max-width: 700px; }
+  .input-row { margin: 10px 0; }
+  .cx-select__list[hidden] { display: none; }
+  .input-row__hidden-control { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .cx-select-pill-section--selected { outline: 2px solid #08f; }
+  .file-name { margin-left: 8px; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    phoneCountry: "United States of America", country: "United States of America", city: "Springfield", state: "New York",
+    address1: "1 Test Street", zip: "10001", source: "LinkedIn",
+    answers: { workAuth: "Yes", sponsorship: "No", over18: "Yes" }, api: {},
+  },
+  settings: { useAI: false, learn: false, drafts: false, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "resume-test.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<form class="apply-flow__content apply-flow__content-form">
+  <section id="section-1">
+    <div class="apply-flow-block apply-flow-block--personal-information-basic">
+      <h3 class="apply-flow-block__title">Contact Information</h3>
+      <div class="input-row input-row--text"><label class="input-row__label" for="lastName-14"><span class="input-row__linebreak" id="labelText-lastName-14">Last Name</span></label><input class="input-row__control" id="lastName-14" name="lastName"></div>
+      <div class="input-row input-row--has-picker"><label class="input-row__label" for="title-16"><span class="input-row__linebreak" id="labelText-title-16">Title</span></label><ul role="radiogroup" class="cx-select-pills-container">
+        <li><button type="button" role="radio" aria-checked="false" class="cx-select-pill-section"><span class="cx-select-pill-name">Mr.</span></button></li>
+        <li><button type="button" role="radio" aria-checked="false" class="cx-select-pill-section"><span class="cx-select-pill-name">Ms.</span></button></li>
+      </ul></div>
+      <div class="input-row input-row--has-picker"><label class="input-row__label" for="country-12"><span class="input-row__linebreak" id="labelText-country-12">Country/Region</span></label><div class="cx-select-container"><input name="country" id="country-12" role="combobox" aria-controls="country-12-listbox" class="cx-select-input" value="" data-options="Canada|United States"></div><div role="grid" id="country-12-listbox" class="cx-select__list" hidden></div></div>
+      <div class="input-row input-row--has-picker"><label class="input-row__label" for="3001-8"><span class="input-row__linebreak" id="labelText-3001-8">Are you legally eligible to work in the country?</span></label><ul role="radiogroup" class="cx-select-pills-container">
+        <li><button type="button" role="radio" aria-checked="false" class="cx-select-pill-section"><span class="cx-select-pill-name">Yes</span></button></li>
+        <li><button type="button" role="radio" aria-checked="false" class="cx-select-pill-section"><span class="cx-select-pill-name">No</span></button></li>
+      </ul></div>
+      <div class="input-row input-row--has-picker"><label class="input-row__label" for="3003-10"><span class="input-row__linebreak" id="labelText-3003-10">How did you hear about us?</span></label><div class="cx-select-container"><input name="3003" id="3003-10" role="combobox" aria-controls="3003-10-listbox" class="cx-select-input" value="" data-options="Job board|LinkedIn"></div><div role="grid" id="3003-10-listbox" class="cx-select__list" hidden></div></div>
+      <div class="input-row input-row--has-picker"><label class="input-row__label" for="3004-11">Are you at least age 18?</label><input type="radio" class="input-row__hidden-control apply-flow-input-radio-control" value="1" id="3004-11-1" name="3004-11"><label class="apply-flow-input-radio" for="3004-11-1"><span class="apply-flow-input-radio__label">Yes</span></label><input type="radio" class="input-row__hidden-control apply-flow-input-radio-control" value="2" id="3004-11-2" name="3004-11"><label class="apply-flow-input-radio" for="3004-11-2"><span class="apply-flow-input-radio__label">No</span></label></div>
+    </div>
+    <div class="apply-flow-block apply-flow-block--file-upload">
+      <h3 class="apply-flow-block__title">Supporting Documents</h3>
+      <resume-upload-button><div class="attachment-upload-button"><input type="file" id="attachment-upload-2" accept=".pdf"><label class="attachment-upload-button__label" for="attachment-upload-2">Upload Resume</label><span class="file-name"></span></div></resume-upload-button>
+      <cover-letter-upload-button><div class="attachment-upload-button"><input type="file" id="attachment-upload-3" accept=".pdf"><label class="attachment-upload-button__label" for="attachment-upload-3">Upload Cover Letter</label></div></cover-letter-upload-button>
+    </div>
+  </section>
+  <section id="section-2" hidden>
+    <div class="apply-flow-block apply-flow-block--apply-flow-e-signature"><h3 class="apply-flow-block__title">E-Signature</h3><div class="input-row"><label for="fullName-4"><span id="labelText-fullName-4">Full Name</span></label><input class="input-row__control" id="fullName-4" name="fullName"></div></div>
+  </section>
+  <nav class="apply-flow-navigation-pages"><a href="#" class="apply-flow-navigation-pages__link" data-section="1">1</a><a href="#" class="apply-flow-navigation-pages__link" data-section="2">2</a></nav>
+</form>
+<pre id="out"></pre>
+<!--SCRIPTS-->
+<script>
+const showGrid = (input) => {
+  const list = document.getElementById(input.getAttribute("aria-controls"));
+  const q = input.value.toLowerCase();
+  const values = input.dataset.options.split("|").filter((x) => !q || x.toLowerCase().includes(q));
+  list.innerHTML = values.map((x) => `<div role="gridcell" class="cx-select__list-item">${x}</div>`).join("");
+  list.hidden = false;
+  list.querySelectorAll("[role=gridcell]").forEach((cell) => cell.addEventListener("click", () => {
+    input.value = cell.textContent;
+    list.hidden = true;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }));
+};
+for (const input of document.querySelectorAll("input[role=combobox]")) {
+  input.addEventListener("click", () => showGrid(input));
+  input.addEventListener("input", () => showGrid(input));
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") document.getElementById(input.getAttribute("aria-controls")).hidden = true; });
+}
+for (const pill of document.querySelectorAll(".cx-select-pill-section")) pill.addEventListener("click", () => {
+  const list = pill.closest("ul");
+  if (pill.getAttribute("role") === "radio") list.querySelectorAll(".cx-select-pill-section").forEach((x) => { x.classList.remove("cx-select-pill-section--selected"); x.setAttribute("aria-checked", "false"); });
+  pill.classList.add("cx-select-pill-section--selected");
+  if (pill.getAttribute("role") === "radio") pill.setAttribute("aria-checked", "true");
+});
+for (const input of document.querySelectorAll("input[type=file]")) input.addEventListener("change", () => {
+  const done = document.createElement("span");
+  done.className = "attachment-upload-button__download";
+  done.textContent = input.files[0]?.name || "";
+  input.closest(".attachment-upload-button").querySelector(".file-name")?.replaceWith(done);
+});
+for (const link of document.querySelectorAll(".apply-flow-navigation-pages__link")) link.addEventListener("click", (e) => {
+  e.preventDefault();
+  document.querySelectorAll("section[id^=section-]").forEach((s) => (s.hidden = s.id !== `section-${link.dataset.section}`));
+});
+setTimeout(async () => {
+  let stats;
+  try { stats = await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const fields = [...document.querySelectorAll(".input-row")].map((w) => {
+    const label = w.querySelector(".input-row__linebreak, .input-row__label, label")?.textContent.trim() || "";
+    const selected = w.querySelector(".cx-select-pill-section--selected");
+    const combo = w.querySelector("input[role=combobox]");
+    const radio = w.querySelector("input[type=radio]:checked");
+    const text = w.querySelector("input.input-row__control, input[type=text], input[type=email], textarea");
+    const value = selected?.textContent.trim() || combo?.value || radio?.closest(".input-row")?.querySelector(`label[for="${radio.id}"]`)?.textContent.trim() || text?.value || "";
+    return label + " = " + JSON.stringify(value) + " mark=" + (w.dataset.wdaf || "-");
+  });
+  const files = [...document.querySelectorAll("resume-upload-button, cover-letter-upload-button")].map((w) => w.querySelector(".attachment-upload-button__download")?.textContent || "");
+  document.getElementById("out").textContent = "@@BEGIN\n" + ["STATS " + JSON.stringify(stats), ...window.__errors.map((e) => "ERR " + e), ...window.__logs.map((l) => "LOG " + l), ...fields.map((f) => "FIELD " + f), "FILES " + JSON.stringify(files)].join("\n") + "\n@@END";
+}, 500);
+</script>
+</body>
+</html>
