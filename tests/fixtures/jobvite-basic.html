@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Jobvite application fixture</title>
+<style>
+  .hidden { display: none; }
+  .jv-form-field { margin: 8px 0; }
+  .jv-file-list { min-height: 20px; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    city: "Owensville", state: "Indiana", country: "United States of America", source: "LinkedIn",
+    answers: { workAuth: "Yes", sponsorship: "No" }, api: {},
+  },
+  settings: { useAI: false, learn: false, drafts: false, threshold: 0.75 },
+  learned: [],
+  resumeFile: { name: "resume-test.pdf", type: "application/pdf", dataUrl: "data:application/pdf;base64,JVBERi0xLjQK" },
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<div class="jv-form jv-apply-form">
+  <form name="scopeData.applyForm">
+    <div class="jv-apply-step">
+      <div class="jv-apply-section" id="attachResume">
+        <h3 class="jv-step-header" id="jv-resume-header">Add Resume*</h3>
+        <button id="resume-picker" jv-add-attachment type="button" aria-labelledby="jv-resume-header">Select</button>
+        <div id="resume-menu" class="hidden"><label for="file-input-0">File</label><input id="file-input-0" type="file"></div>
+        <ul class="jv-file-list"></ul>
+      </div>
+      <div class="jv-apply-section">
+        <h3>Personal Information</h3>
+        <div class="jv-form-field"><div class="jv-form-field-input JVA_NAME"><label class="jv-form-field-label" for="first">First Name<span class="jv-required-label">*</span></label><input id="first" autocomplete="given-name" required></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input JVA_NAME"><label class="jv-form-field-label" for="last">Last Name<span class="jv-required-label">*</span></label><input id="last" autocomplete="family-name" required></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input JVA_EMAIL"><label class="jv-form-field-label" for="email">Email<span class="jv-required-label">*</span></label><input id="email" type="email" autocomplete="email" required></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input JVA_PHONE"><label class="jv-form-field-label" for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input JVA_NAME"><label class="jv-form-field-label" for="city">City<span class="jv-required-label">*</span></label><input id="city" autocomplete="address-level2" required></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input"><label class="jv-form-field-label" for="state">State<span class="jv-required-label">*</span></label><select id="state" required><option value="">Select an option...</option><option>Indiana</option><option>Illinois</option></select></div></div>
+        <div class="jv-form-field"><div class="jv-form-field-input JVA_NAME"><label class="jv-form-field-label" for="source">How did you hear about this role?<span class="jv-required-label">*</span></label><input id="source" required></div></div>
+      </div>
+      <button id="full-form" type="button">View Full Application Form</button>
+    </div>
+  </form>
+</div>
+<!--SCRIPTS-->
+<script>
+const picker = document.getElementById("resume-picker");
+const menu = document.getElementById("resume-menu");
+picker.addEventListener("click", () => menu.classList.remove("hidden"));
+document.getElementById("file-input-0").addEventListener("change", (e) => {
+  const li = document.createElement("li");
+  li.className = "jv-file";
+  li.textContent = e.target.files[0]?.name || "";
+  document.querySelector(".jv-file-list").append(li);
+});
+window.__fullClicks = 0;
+document.getElementById("full-form").addEventListener("click", () => window.__fullClicks++);
+setTimeout(async () => {
+  try { await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const value = (selector) => document.querySelector(selector)?.value || "";
+  const fields = [
+    `First Name = ${JSON.stringify(value("#first"))}`,
+    `Last Name = ${JSON.stringify(value("#last"))}`,
+    `Email = ${JSON.stringify(value("#email"))}`,
+    `Phone = ${JSON.stringify(value("#phone"))}`,
+    `State = ${JSON.stringify(value("#state"))}`,
+    `Resume = ${JSON.stringify(document.querySelector(".jv-file-list .jv-file")?.textContent || "")}`,
+    `Full form clicks = ${window.__fullClicks}`,
+  ];
+  document.body.insertAdjacentHTML("beforeend", `<pre id="out">@@BEGIN\n${[...window.__errors.map((e) => "ERR " + e), ...window.__logs.map((l) => "LOG " + l), ...fields.map((f) => "FIELD " + f)].join("\n")}\n@@END</pre>`);
+}, 500);
+</script>
+</body>
+</html>

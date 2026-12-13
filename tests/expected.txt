@@ -1028,3 +1028,11 @@ smartrecruiters-shadow :: Profile Resume => = "resume-test.pdf"
 smartrecruiters-shadow :: Screen Are you authorized to work in the United States? => = "Yes"
 smartrecruiters-shadow :: Screen Will you now or in the future require sponsorship? => = "No"
 smartrecruiters-shadow :: Next clicks => = 0
+# Jobvite: native profile fields and the explicit resume picker.
+jobvite-basic :: First Name => = "Test"
+jobvite-basic :: Last Name => = "Applicant"
+jobvite-basic :: Email => = "test@example.com"
+jobvite-basic :: Phone => = "6465550100"
+jobvite-basic :: State => = "Indiana"
+jobvite-basic :: Resume => = "resume-test.pdf"
+jobvite-basic :: Full form clicks => = 0
