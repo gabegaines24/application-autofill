@@ -1037,3 +1037,6 @@ jobvite-basic :: State => = "Indiana"
 jobvite-basic :: Motivation => = "" mark=needs
 jobvite-basic :: Resume => = "resume-test.pdf"
 jobvite-basic :: Full form clicks => = 0
+# Workday masked date inputs normalize month names and preserve year digits.
+workday-date-masks :: Northstar From => = "10/2025"
+workday-date-masks :: Mathematics To => = "/2025"

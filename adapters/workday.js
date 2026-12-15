@@ -731,14 +731,26 @@
     return ok;
   }
 
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function monthValue(raw) {
+    const s = String(raw ?? "").trim();
+    if (/^\d{1,2}$/.test(s)) {
+      const n = Number(s);
+      return n >= 1 && n <= 12 ? String(n).padStart(2, "0") : "";
+    }
+    const i = MONTH_NAMES.findIndex((name) => name.slice(0, 3).toLowerCase() === s.slice(0, 3).toLowerCase());
+    return i >= 0 ? String(i + 1).padStart(2, "0") : "";
+  }
+
   async function setDate(f, d) {
     let did = false;
     for (const [n, raw] of [["Month", d.month], ["Day", d.day], ["Year", d.year]]) {
       const el = f.c.querySelector(`input[data-automation-id="dateSection${n}-input"]`);
       if (!el || raw == null || raw === "") continue;
-      const v = n === "Year" ? String(raw) : String(raw).padStart(2, "0");
+      const v = n === "Month" ? monthValue(raw) : n === "Year" ? String(raw) : String(raw).padStart(2, "0");
+      if (!v) continue;
       click(el);
-      await typeInto(el, v);
+      await typeInto(el, v, { respectCancel: true });
       did = true;
       await sleep(80);
     }

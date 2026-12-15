@@ -12,6 +12,8 @@ Company names in this file are fictional stand-ins for the job postings that tau
 - Phone with a country picker (Workable): the country is set from your phone country (else your country) and the national number is typed; if the country can't be set, the phone is left for you.
 - Address boxes that ask for "your city, region, and country" get "City, State, Country" from your profile, never the street. On Workable the box is plain text: it's typed (or kept when it already shows your text) and outlined blue, with no wait for suggestions.
 
+- Workday repeatable work and education dates now normalize month names and honor masked-input cancellation, preventing reversed years and blank months.
+
 ### Fixed
 
 - A drafted or Claude answer containing "|" was cut at the first "|" ("Northwind | Contoso | ..." became "Northwind"). Answers are now typed exactly as written.

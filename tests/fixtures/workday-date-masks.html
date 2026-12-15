@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Workday date fixture</title>
+<style>
+  body { font: 14px sans-serif; }
+  section { border: 1px solid #ccc; margin: 12px 0; padding: 8px; }
+  .ff { margin: 8px 0; }
+  [role=listbox] { position: absolute; background: white; border: 1px solid #999; z-index: 5; }
+</style>
+<script>
+window.__logs = [];
+window.__errors = [];
+const origLog = console.log;
+console.log = (...a) => {
+  if (a[0] === "[autofill]") window.__logs.push(a.slice(1).map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
+  origLog(...a);
+};
+window.addEventListener("error", (e) => window.__errors.push("error: " + e.message));
+window.addEventListener("unhandledrejection", (e) => window.__errors.push("rejection: " + (e.reason && e.reason.stack || e.reason)));
+const STORE = {
+  profile: {
+    firstName: "Test", lastName: "Applicant", email: "test@example.com", phone: "6465550100",
+    experiences: [{ title: "Founder & Content Creator", company: "Northstar Learning", current: true, startMonth: "October", startYear: "2025" }],
+    education: [{ school: "Lakeview University", degree: "Bachelor of Science", field: "Mathematics", endYear: "2025" }],
+    answers: {}, eeo: {}, api: {},
+  },
+  settings: { useAI: false, learn: false, drafts: false, threshold: 0.75 },
+  learned: [],
+};
+let onMsg = null;
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys || {});
+        const out = {};
+        for (const k of ks) if (STORE[k] !== undefined) out[k] = JSON.parse(JSON.stringify(STORE[k]));
+        return out;
+      },
+      set: async (o) => Object.assign(STORE, o),
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: { id: "test-extension", onMessage: { addListener: (fn) => (onMsg = fn) }, sendMessage: async () => ({}) },
+};
+window.__runFill = () => new Promise((res) => onMsg({ type: "FILL" }, {}, res));
+</script>
+</head>
+<body>
+<h2>My Experience</h2>
+<section id="sec-work">
+  <h3>Work Experience</h3>
+  <div class="panel">
+    <div class="ff" data-automation-id="formField-jobTitle"><label>Job Title</label><input type="text" value="Founder &amp; Content Creator"></div>
+    <div class="ff" data-automation-id="formField-companyName"><label>Company</label><input type="text" value="Northstar Learning"></div>
+    <div class="ff" data-automation-id="formField-currentlyWorkHere"><label>I currently work here</label><input type="checkbox"></div>
+    <div class="ff" data-automation-id="formField-startDate"><label>From</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionYear-input"></div>
+    <div class="ff" data-automation-id="formField-endDate"><label>To</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionYear-input"></div>
+  </div>
+  <button type="button">Add Another</button>
+</section>
+<section id="sec-edu">
+  <h3>Education</h3>
+  <div class="panel">
+    <div class="ff" data-automation-id="formField-school"><label>School or University</label><div data-automation-id="multiselectInputContainer"><input type="text"><div data-automation-id="selectedItem">Lakeview University</div></div></div>
+    <div class="ff" data-automation-id="formField-degree"><label>Degree</label><button aria-haspopup="listbox" aria-expanded="false" data-opts="Select One|Bachelor of Science|Bachelor of Arts">Bachelor of Science</button></div>
+    <div class="ff" data-automation-id="formField-fieldOfStudy"><label>Field of Study</label><input type="text"></div>
+    <div class="ff" data-automation-id="formField-endDate"><label>To</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionYear-input"></div>
+  </div>
+  <button type="button">Add Another</button>
+</section>
+<!--SCRIPTS-->
+<script>
+// Workday-style masked inputs cancel beforeinput and write the accepted character themselves.
+// The month field also rejects names, so adapters must normalize "October" to 10 first.
+for (const input of document.querySelectorAll('input[data-automation-id^="dateSection"]')) {
+  const isMonth = input.getAttribute("data-automation-id").includes("Month");
+  const max = isMonth ? 2 : 4;
+  input.addEventListener("beforeinput", (e) => {
+    if (e.inputType !== "insertText" || !e.data) return;
+    e.preventDefault();
+    if (isMonth && !/^\d$/.test(e.data)) return;
+    const pos = input.selectionStart ?? input.value.length;
+    input.value = (input.value.slice(0, pos) + e.data + input.value.slice(pos)).slice(0, max);
+    input.setSelectionRange(Math.min(pos + 1, input.value.length), Math.min(pos + 1, input.value.length));
+    input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: e.data }));
+  });
+  input.addEventListener("input", () => {
+    const clean = input.value.replace(/\D/g, "").slice(0, max);
+    if (clean !== input.value) input.value = clean;
+  });
+}
+setTimeout(async () => {
+  try { await window.__runFill(); } catch (e) { window.__errors.push("run: " + e.stack); }
+  const dates = (panel, label) => {
+    const c = [...panel.querySelectorAll(".ff")].find((x) => x.innerText.trim().startsWith(label));
+    return [...(c?.querySelectorAll('input[data-automation-id^="dateSection"]') || [])].map((i) => i.value).join("/");
+  };
+  const work = document.querySelector("#sec-work .panel");
+  const edu = document.querySelector("#sec-edu .panel");
+  const fields = [
+    `Northstar From = ${JSON.stringify(dates(work, "From"))}`,
+    `Mathematics To = ${JSON.stringify(dates(edu, "To"))}`,
+  ];
+  document.body.insertAdjacentHTML("beforeend", `<pre id="out">@@BEGIN\n${[...window.__errors.map((e) => "ERR " + e), ...window.__logs.map((l) => "LOG " + l), ...fields.map((f) => "FIELD " + f)].join("\n")}\n@@END</pre>`);
+}, 500);
+</script>
+</body>
+</html>
